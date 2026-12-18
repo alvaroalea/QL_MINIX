@@ -6,7 +6,7 @@ S=../src
 L=build/lib
 mkdir -p build
 LG=$(m68k-linux-gnu-gcc -m68000 -mshort -print-libgcc-file-name)
-CF="-std=gnu89 -U__STDC__ -D_POSIX_SOURCE -D_MINIX -m68000 -mshort -ffreestanding -fno-pic -fno-ivopts -fno-tree-slsr -fno-tree-scev-cprop -fno-store-merging -mstrict-align ${CMDOPT:--O2} -w -I$S/include"
+CF="-std=gnu89 -U__STDC__ -D_POSIX_SOURCE -D_MINIX -m68000 -mshort -ffreestanding -fno-pic -fno-ivopts -fno-tree-slsr -fno-tree-scev-cprop -fno-store-merging -fno-expensive-optimizations -mstrict-align ${CMDOPT:--O2} -w -I$S/include"
 mkdir -p build/bin build/cmd
 for n in "$@"; do
 	XO=; case $n in df|fmap) XO=-O0;; esac	# df.c getname() is miscompiled at -O2 (mtab line not split)

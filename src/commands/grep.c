@@ -111,8 +111,10 @@ char *argv[];
 			fprintf(stderr, "%s: couldn't open %s\n",
 							program, argv[optind]);
 			exit_status = FAILURE;
+		} else {
+			exit_status = match(input, (char *) NULL, argv[optind]);
+			fclose(input);
 		}
-		exit_status = match(input, (char *) NULL, argv[optind]);
 	}
   }
   else

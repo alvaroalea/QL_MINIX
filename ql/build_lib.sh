@@ -5,7 +5,7 @@ cd "$(dirname "$0")"
 S=../src
 B=build/lib
 mkdir -p $B
-CF="-std=gnu89 -U__STDC__ -D_POSIX_SOURCE -m68000 -mshort -ffreestanding -fno-pic -fno-ivopts -fno-tree-slsr -fno-tree-scev-cprop -fno-store-merging -mstrict-align -w -I$S/include"
+CF="-std=gnu89 -U__STDC__ -D_POSIX_SOURCE -m68000 -mshort -ffreestanding -fno-pic -fno-ivopts -fno-tree-slsr -fno-tree-scev-cprop -fno-store-merging -fno-expensive-optimizations -mstrict-align -w -I$S/include"
 AS="m68k-linux-gnu-as --register-prefix-optional -m68000"
 rm -f $B/*.o $B/libc.a
 for f in $S/lib/ansi/*.c $S/lib/posix/*.c $S/lib/other/*.c; do

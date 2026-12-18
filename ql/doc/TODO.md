@@ -93,8 +93,13 @@ sQLux** (Minerva 1.98 and the JS ROM); nothing has been tested on a real QL yet.
   the QDOS job parameters explicitly and validate them), and check every
   qdos-gcc program for the same problem. In sQLux it boots with both ROMs, so
   the failing case has to be reproduced with plain Minerva and no TK2.
-- **`/bin/grep` crashes with a bus error**, even when built with `-O0`. Porting
-  bug, not investigated.
+- ~~`/bin/grep` crashes with a bus error~~ **Fixed.** Cause: at `-O2` GCC's
+  bswap pass merges the two byte loads of `NEXT(p)` in `regexp.c` (`regtail`)
+  into `movew %a0@(1),%d0`, an odd-address word access (address error on the
+  68000; `-mstrict-align` does not stop it). Fix: `-fno-expensive-optimizations`
+  in `build_lib.sh`/`build_cmds.sh`. `build.sh`, `build_sys.sh`, `build_sh.sh`
+  do not have it yet; the `df` `-O2` problem below may be the same cause
+  (look for `movew`/`movel` at odd offsets in the objdump).
 - Building with `-O2` breaks `df` (`getname` does not split the `mtab` line).
   Avoided with `-O0` (`build_cmds.sh`, list `df|fmap`). The responsible
   optimization has not been found; other commands may have similar problems.
