@@ -11,14 +11,25 @@
  * will eventually be rewritten to the disk.
  */
 
+/* QL port: with 16-bit ints no single object may exceed 32767 bytes, so the
+ * block data of the cache lives in BUF_CHUNK-block pieces (bufmem0..) and each
+ * header only points at its block (see main.c).  Up to 3 pieces. */
+#define BUF_CHUNK 16
+#if NR_BUFS > 3 * BUF_CHUNK
+#error "NR_BUFS too big: add another bufmem chunk in fs/buf.h and fs/main.c"
+#endif
+EXTERN char bufmem0[BUF_CHUNK * BLOCK_SIZE];
+EXTERN char bufmem1[BUF_CHUNK * BLOCK_SIZE];
+EXTERN char bufmem2[BUF_CHUNK * BLOCK_SIZE];
+
 EXTERN struct buf {
-  /* Data portion of the buffer. */
+  /* Data portion of the buffer: a pointer to the block's BLOCK_SIZE bytes. */
   union {
-    char b__data[BLOCK_SIZE];		/* ordinary user data */
-    dir_struct b__dir[NR_DIR_ENTRIES];	/* directory block */
-    zone_nr b__ind[NR_INDIRECTS];	/* indirect block */
-    d_inode b__inode[INODES_PER_BLOCK];	/* inode block */
-    int b__int[INTS_PER_BLOCK];		/* block full of integers */
+    char *b__data;			/* ordinary user data */
+    dir_struct *b__dir;			/* directory block */
+    zone_nr *b__ind;			/* indirect block */
+    d_inode *b__inode;			/* inode block */
+    int *b__int;			/* block full of integers */
   } b;
 
   /* Header portion of the buffer. */

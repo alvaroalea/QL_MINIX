@@ -34,7 +34,10 @@ class FS:
 
     @staticmethod
     def setbit(m, b):
-        m[b // 8] |= 1 << (b % 8)
+        # The 68000 fs scans the maps as big-endian 16-bit words, bit k of a
+        # word being 1<<k: bits 0-7 live in the second byte of the pair.
+        k = b % 16
+        m[(b // 16) * 2 + (0 if k >= 8 else 1)] |= 1 << (k % 8)
 
     def alloc_inode(self):
         n = self.nexti

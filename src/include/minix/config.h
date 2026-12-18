@@ -35,8 +35,8 @@
 #define NR_BUFS          320	/* # blocks in the buffer cache */
 #define NR_BUF_HASH      512	/* size of buf hash table; MUST BE POWER OF 2*/
 #else
-#define NR_BUFS           30	/* # blocks in the buffer cache */
-#define NR_BUF_HASH       32	/* size of buf hash table; MUST BE POWER OF 2*/
+#define NR_BUFS           48	/* # blocks in the buffer cache */
+#define NR_BUF_HASH       64	/* size of buf hash table; MUST BE POWER OF 2*/
 #endif
 
 

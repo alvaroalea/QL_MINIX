@@ -5,8 +5,63 @@
  * Build with qdos-gcc 16 (32-bit int is fine here). */
 #include <stdio.h>
 #include <string.h>
+#include <stdlib.h>
 
 #define MINIMAL_RESERVE	0x10000UL	/* left to QDOS for its own heap */
+#define NR_FM		16		/* /dev/fm0..fm15 (see qlio.c) */
+#define FM_NAMELEN	40
+#define DEV_FM0		0x700		/* root device number of /dev/fm0 */
+
+/* Command line (EXEC flp1_qlboot;"root=fm1 fm1=win1_my_root [image]"):
+ *   root=fmN	which /dev/fmN is the root file system (default fm0)
+ *   fmN=NAME	map /dev/fmN to the QDOS file NAME (default: fm0 = <dev>minix_root,
+ *		fm1 = <dev>minix_usr, <dev> being where minix_img was found)
+ *   NAME	anything else is the name of the Minix image to load
+ */
+static char cmd[256];
+static char *imgname;
+static char fmname[NR_FM][FM_NAMELEN];
+static int fmset[NR_FM];
+static int rootfm = 0;
+
+static int parse_args(int argc, char **argv)
+{
+	char *p, *q, *eq;
+	int a, n;
+
+	cmd[0] = 0;
+	for (a = 1; a < argc; a++) {	/* one QDOS parameter may hold several words */
+		if (strlen(cmd) + strlen(argv[a]) + 2 >= sizeof cmd) { printf("qlboot: arguments too long\n"); return -1; }
+		strcat(cmd, argv[a]);
+		strcat(cmd, " ");
+	}
+	for (p = cmd; *p; p = q) {
+		while (*p == ' ') p++;
+		if (!*p) break;
+		for (q = p; *q && *q != ' '; q++) ;
+		if (*q) *q++ = 0;
+		eq = strchr(p, '=');
+		if (!eq) {
+			if (imgname) { printf("qlboot: two image names\n"); return -1; }
+			imgname = p;
+			continue;
+		}
+		*eq++ = 0;
+		if (!strcmp(p, "root")) {
+			if (strncmp(eq, "fm", 2) || (n = atoi(eq + 2)) < 0 || n >= NR_FM || !eq[2]) {
+				printf("qlboot: root=%s: only fm0..fm15 for now\n", eq); return -1;
+			}
+			rootfm = n;
+		} else if (!strncmp(p, "fm", 2) && p[2] && (n = atoi(p + 2)) >= 0 && n < NR_FM) {
+			if (strlen(eq) >= FM_NAMELEN) { printf("qlboot: %s too long\n", eq); return -1; }
+			strcpy(fmname[n], eq);
+			fmset[n] = 1;
+		} else {
+			printf("qlboot: unknown option %s\n", p); return -1;
+		}
+	}
+	return 0;
+}
 
 static long alchp(unsigned long size, unsigned long *base)
 {
@@ -32,15 +87,16 @@ int main(int argc, char **argv)
 {
 	static const char *prefix[] = { "flp1_", "win1_", "sdc1_", "flp2_", "win2_", "mdv1_", 0 };
 	char name[48];
-	unsigned char hdr[20], rb[4];
-	unsigned long loadlen, memlen, nrel, rootoff, base, got, top, size, i;
+	unsigned char hdr[28], rb[4];
+	unsigned long loadlen, memlen, nrel, rootoff, fmoff, bpoff, base, got, top, size, i;
 	const char *pf = 0;
 	FILE *f = 0;
 	int k;
 
 	printf("Minix/QL loader\n");
-	if (argc > 1) {			/* explicit image name */
-		strcpy(name, argv[1]);
+	if (parse_args(argc, argv) < 0) return 1;
+	if (imgname) {			/* explicit image name */
+		strcpy(name, imgname);
 		f = fopen(name, "rb");
 		for (k = 0; prefix[k] && !pf; k++)
 			if (!strncmp(name, prefix[k], 5)) pf = prefix[k];
@@ -52,11 +108,11 @@ int main(int argc, char **argv)
 		}
 	}
 	if (!f) { printf("qlboot: cannot find minix_img\n"); return 1; }
-	if (fread(hdr, 1, 20, f) != 20 || memcmp(hdr, "QMX2", 4)) {
+	if (fread(hdr, 1, 28, f) != 28 || memcmp(hdr, "QMX3", 4)) {
 		printf("qlboot: bad image\n"); return 1;
 	}
 	loadlen = be32(hdr + 4); memlen = be32(hdr + 8); nrel = be32(hdr + 12);
-	rootoff = be32(hdr + 16);
+	rootoff = be32(hdr + 16); fmoff = be32(hdr + 20); bpoff = be32(hdr + 24);
 
 	/* biggest block we can get */
 	for (size = 0x400000UL; size >= memlen + 0x4000UL; size -= 0x4000UL)
@@ -78,7 +134,20 @@ int main(int argc, char **argv)
 	fclose(f);
 	/* tell the kernel where the root file system image is */
 	if (pf) strcpy((char *)(base + rootoff), pf);
-	printf("qlboot: image %s, base=%lx top=%lx, starting Minix\n", name, base, top);
+	/* /dev/fmN -> QDOS file mappings given on the command line */
+	for (i = 0; i < NR_FM; i++)
+		if (fmset[i]) {
+			memset((char *)(base + fmoff + i * FM_NAMELEN), 0, FM_NAMELEN);
+			strcpy((char *)(base + fmoff + i * FM_NAMELEN), fmname[i]);
+		}
+	/* root device: boot_parameters.bp_rootdev and .bp_ramimagedev (big-endian shorts) */
+	{
+		unsigned char *bp = (unsigned char *)(base + bpoff);
+		unsigned int dev = DEV_FM0 + rootfm;
+		bp[0] = bp[2] = dev >> 8;
+		bp[1] = bp[3] = dev & 0xFF;
+	}
+	printf("qlboot: image %s, base=%lx top=%lx, root=fm%d, starting Minix\n", name, base, top, rootfm);
 
 	{
 		register void *a0 __asm__("a0") = (void *)base;

@@ -17,6 +17,7 @@
 #include <signal.h>
 #include <minix/callnr.h>
 #include <minix/com.h>
+#include <minix/boot.h>
 #include <sgtty.h>
 #include "proc.h"
 #include "tty.h"
@@ -32,10 +33,17 @@
 #define NONE		  -1
 #define DATA_LEN	   8	/* how much to shift sg_mode for len */
 
-#define NR_DRIVES_QL	   2
+#define NR_FM		  16	/* /dev/fm0..fm15: block devices mapped to QDOS files */
+#define FM_NAMELEN	  40
+#define MAJ_FM		   7	/* major of /dev/fmX (see fs/table.c) */
+#define MAJ_CTL		   8	/* major of the control device /dev/qlctl */
+#define CTL_CMDLEN	 120
 #define SECTOR		 512
 
-PUBLIC char ql_rootname[40] = "flp1_";
+PUBLIC char ql_rootname[40] = "flp1_";	/* device qlboot loaded the image from */
+/* QDOS file mapped to each /dev/fmX ("" = not mapped).  fm0 and fm1 default to
+ * <ql_rootname>minix_root and <ql_rootname>minix_usr (set up by qdos_init). */
+PUBLIC char ql_fm[NR_FM][FM_NAMELEN];
 PUBLIC long ql_dbg[128];	/* patched by qlboot */
 
 PRIVATE struct rs_struct {
@@ -49,7 +57,7 @@ PRIVATE struct rs_struct {
 } rs_struct[NR_RS_LINES];
 
 PRIVATE message mess;
-PRIVATE long dchan[NR_DRIVES_QL];	/* open QDOS file per drive, 0 = closed */
+PRIVATE long dchan[NR_FM];	/* open QDOS file per /dev/fmX, 0 = closed */
 PRIVATE long kchan;			/* keyboard channel */
 PRIVATE char iobuf[1024] __attribute__((aligned(4)));
 PRIVATE int ioready;			/* QDOS channels have been opened */
@@ -62,6 +70,7 @@ FORWARD void kbd_poll();
 FORWARD void rs_poll();
 FORWARD void qdos_init();
 FORWARD int do_rdwt();
+FORWARD int do_ctl();
 FORWARD void rs_open();
 FORWARD void kbd_key();
 FORWARD void qcat();
@@ -112,6 +121,14 @@ PUBLIC void floppy_task()
   }
 }
 
+PRIVATE int strlen_(s)
+char *s;
+{
+  int n = 0;
+  while (*s++) n++;
+  return(n);
+}
+
 PRIVATE void qcat(d, a, b)
 char *d, *a, *b;
 {
@@ -126,6 +143,17 @@ PRIVATE void qdos_init()
 {
   long ch;
   int i;
+
+  /* Default mapping: /dev/fm0 is the root, /dev/fm1 is /usr. */
+  if (ql_fm[0][0] == 0) qcat(ql_fm[0], ql_rootname, "minix_root");
+  if (ql_fm[1][0] == 0) {	/* only if the file is there, so rc can tell */
+	char name[FM_NAMELEN + 16];
+	qcat(name, ql_rootname, "minix_usr");
+	if (qd_open(name, 0, &ch) == 0) {
+		qd_close(ch);
+		qcat(ql_fm[1], "", name);
+	}
+  }
 
   /* The keyboard: QDOS delivers keys to the window that reads them.  A
    * minimal console channel is enough. */
@@ -143,6 +171,91 @@ PRIVATE void qdos_init()
 }
 
 /*===========================================================================*
+ *				do_ctl					     *
+ *===========================================================================*/
+/* /dev/qlctl: text control of the /dev/fmX mappings.
+ *   read:   one line per mapped device, "fmN NAME" ("fmN NAME open" once the
+ *           QDOS file is open)
+ *   write:  "fmN NAME" maps /dev/fmN to the QDOS file NAME (the file is opened
+ *           now, so a bad name fails here); "fmN" removes the mapping.
+ * The root device cannot be changed.  The kernel does not know what is mounted:
+ * the fmap utility checks /etc/mtab before writing. */
+PRIVATE char ctlbuf[NR_FM * (FM_NAMELEN + 12)];
+
+PRIVATE int ctl_list()
+{
+  int i, n;
+  char *p, *q;
+
+  n = 0;
+  for (i = 0; i < NR_FM; i++) {
+	if (ql_fm[i][0] == 0) continue;
+	ctlbuf[n++] = 'f'; ctlbuf[n++] = 'm';
+	if (i >= 10) ctlbuf[n++] = '0' + i / 10;
+	ctlbuf[n++] = '0' + i % 10;
+	ctlbuf[n++] = ' ';
+	for (p = ql_fm[i]; *p; p++) ctlbuf[n++] = *p;
+	if (dchan[i]) for (q = " open"; *q; q++) ctlbuf[n++] = *q;
+	ctlbuf[n++] = '\n';
+  }
+  return(n);
+}
+
+PRIVATE int do_ctl(mp)
+register message *mp;
+{
+  register struct proc *rp;
+  char cmd[CTL_CMDLEN + 1], *p;
+  phys_bytes user;
+  int n, dev, len;
+  long ch;
+
+  if ((mp->DEVICE & 0xFF) != 0) return(ENXIO);
+  rp = proc_addr(mp->PROC_NR);
+  if (mp->COUNT <= 0) return(0);
+  user = umap(rp, D, (vir_bytes) mp->ADDRESS, (vir_bytes) mp->COUNT);
+  if (user == 0) return(EINVAL);
+
+  if (mp->m_type == DISK_READ) {		/* list the mappings */
+	len = ctl_list();
+	if (mp->POSITION >= len) return(0);
+	n = len - (int) mp->POSITION;
+	if (n > mp->COUNT) n = mp->COUNT;
+	phys_copy((phys_bytes) (ctlbuf + (int) mp->POSITION), user, (phys_bytes) n);
+	return(n);
+  }
+
+  /* DISK_WRITE: one command */
+  len = mp->COUNT;
+  if (len > CTL_CMDLEN) return(EINVAL);
+  phys_copy(user, (phys_bytes) cmd, (phys_bytes) len);
+  cmd[len] = 0;
+  while (len > 0 && (cmd[len - 1] == '\n' || cmd[len - 1] == ' ' || cmd[len - 1] == '\r'))
+	cmd[--len] = 0;
+  p = cmd;
+  if (p[0] != 'f' || p[1] != 'm' || p[2] < '0' || p[2] > '9') return(EINVAL);
+  dev = p[2] - '0';
+  p += 3;
+  if (*p >= '0' && *p <= '9') dev = dev * 10 + *p++ - '0';
+  if (dev >= NR_FM) return(EINVAL);
+  if (*p != 0 && *p != ' ') return(EINVAL);
+  while (*p == ' ') p++;
+  if (strlen_(p) >= FM_NAMELEN) return(EINVAL);
+  if (boot_parameters.bp_rootdev == (MAJ_FM << 8) + dev) return(EBUSY);
+
+  if (*p == 0) {				/* unmap */
+	if (dchan[dev]) { qd_close(dchan[dev]); dchan[dev] = 0; }
+	ql_fm[dev][0] = 0;
+	return(mp->COUNT);
+  }
+  if (qd_open(p, 0, &ch) != 0) return(ENOENT);	/* validate the file now */
+  if (dchan[dev]) qd_close(dchan[dev]);
+  dchan[dev] = ch;
+  qcat(ql_fm[dev], "", p);
+  return(mp->COUNT);
+}
+
+/*===========================================================================*
  *				do_rdwt					     *
  *===========================================================================*/
 PRIVATE int do_rdwt(mp)
@@ -156,11 +269,15 @@ register message *mp;
   phys_bytes user;
   char name[64];
 
-  drive = mp->DEVICE & 7;
+  /* FS hands us the whole device number: major in the high byte. */
+  if (((mp->DEVICE >> 8) & 0xFF) == MAJ_CTL) return(do_ctl(mp));
+  if (((mp->DEVICE >> 8) & 0xFF) != MAJ_FM) return(ENXIO);
+  drive = mp->DEVICE & 0xFF;
 #ifdef QLIO_NODISK
   return(EIO);
 #endif
-  if (drive >= NR_DRIVES_QL) return(EIO);
+  if (drive >= NR_FM) return(ENXIO);
+  if (ql_fm[drive][0] == 0) return(ENXIO);	/* not mapped to a file */
   if (mp->COUNT == 0) return(0);
   if (mp->COUNT < 0 || (mp->POSITION % SECTOR) != 0 || (mp->COUNT % SECTOR) != 0)
 	return(EINVAL);
@@ -169,8 +286,7 @@ register message *mp;
   if (user == 0) return(EINVAL);
 
   if (dchan[drive] == 0) {
-	qcat(name, ql_rootname, drive == 0 ? "minix_root" : "minix_usr");
-	if (qd_open(name, 0, &ch) != 0) return(EIO);
+	if (qd_open(ql_fm[drive], 0, &ch) != 0) return(EIO);
 	dchan[drive] = ch;
   }
   ch = dchan[drive];

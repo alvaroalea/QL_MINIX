@@ -1,0 +1,90 @@
+# Minix 1.5 → Sinclair QL
+
+Base: Minix-ST 1.5 (`src/`), 68000, no MMU. Target: QL (68008), Gold Card,
+Super Gold Card (68020), sQLux. 640 KB – 4 MB RAM.
+
+
+## Building and running
+
+```
+ql/build.sh                 # kernel + image + ql/disk_minix/
+sqlux -f ql/minix.ini       # boots from flp1 = ql/disk_minix (EXEC flp1_qlboot)
+ql/mkdisk.sh                # pack disk_minix/ into build/minix_720.img (720 KB QDOS floppy)
+ql/mkwin TOTAL ROOT USR     # QXL.WIN hard-disk image build/minix.win (sizes in MiB)
+sqlux -f ql/minixwin.ini    # boots from win1 = build/minix.win
+```
+
+Log in as `root` (no password).
+
+## Boot: how it is defined
+
+QDOS loads nothing by itself: a `boot` file runs `EXEC <dev>_qlboot`.
+`qlboot` is a normal QDOS job that finds `minix_img` on the same device,
+loads and relocates it in the common heap and jumps to it; from then on that
+job is Minix. Options go in the EXEC string:
+
+```
+EXEC flp1_qlboot;"root=fm1 fm0=win1_a fm1=win1_b [image]"
+```
+
+| Option | Meaning |
+|---|---|
+| `root=fmN` | `/dev/fmN` is the root file system (default `fm0`) |
+| `fmN=NAME` | map `/dev/fmN` to the QDOS file `NAME` (N = 0..15) |
+| `NAME` | anything without `=` is the name of the Minix image to load |
+
+Defaults: `fm0` = `<dev>minix_root`, `fm1` = `<dev>minix_usr` (only if that
+file exists), where `<dev>` is the device `minix_img` was found on.
+`mkwin` writes the `boot` file and honours `QLBOOT_ARGS`, e.g.
+`QLBOOT_ARGS='root=fm1 fm1=win1_minix_root' ql/mkwin 16 2 12`.
+
+After the kernel starts, `/etc/rc` writes `/etc/mtab` and mounts `/dev/fm1`
+on `/usr` if it is mapped.
+
+## Block and control devices
+
+| Device | Type | Major | Status | Description |
+|---|---|---|---|---|
+| `/dev/fm0`..`fm15` | block | 7 | working | a QDOS file used as a Minix V1 file system (loopback). Works on emulators and real hardware. Served by the FLOPPY task slot (`src/kernel/qlio.c`). |
+| `/dev/qlctl` | char | 8 | working | text control of the fm mappings: reading lists them, writing `fmN NAME` maps and `fmN` unmaps. Used by `fmap`. |
+| `/dev/fd0`..`fd3` | block | 2 | planned | whole floppy `flp1_`..`flp4_` (`*D2D`), 720K preset: 80 cyl, 2 heads, 9 sectors; read-only until geometry is set |
+| `/dev/sd0`..`sd7` | block | 3 | planned | QubIDE/hard-disk partitions `win1_`..`win8_` (`*W`) with a geometry utility |
+
+The planned `fd`/`sd` devices access sectors directly (IO.POSAB position
+`cyl<<16|head<<8|sector`) and need that unit to have no open QDOS files. They
+are meant for real hardware; sQLux does not emulate `*D`/`*W`.
+
+Notes:
+- `/dev/ram` exists but its size is 0 for now.
+- The root (`fm0` by default, device 0x700) cannot be remapped; a device that
+  is mounted is refused too.
+- `mount dev dir [-r]` mounts read-only with `-r`.  Up to 8 file systems can
+  be mounted at once.
+- Old disks that used `/dev/fd0`/`fd1` for the QDOS files must be regenerated
+  (the nodes are now `fm`).
+
+### fmap
+
+```
+fmap                  list the mappings
+fmap N FILE           /dev/fmN is the QDOS file FILE (e.g. flp1_disk_img)
+fmap -d N             remove the mapping
+fmap -q N             exit 0 if /dev/fmN is mapped, 1 if not (used by /etc/rc)
+```
+`N` may be `N`, `fmN` or `/dev/fmN`. Example: `fmap 2 win1_data` then
+`mount /dev/fm2 /mnt`.
+
+## Image tools
+
+| Tool | Purpose |
+|---|---|
+| `ql/mkroot.sh [BLOCKS [out]]` | build a root Minix FS from `ql/rootfs` (`nodes.txt` lists the device nodes) |
+| `ql/tools/mkminixfs.py` | create a Minix V1 file system from a directory (max 64 MiB) |
+| `ql/mkdisk.sh` | 720 KB QDOS floppy image `build/minix_720.img` |
+| `ql/mkwin T R U` | QXL.WIN of T MiB with root R and `/usr` U (needs R+U+1 <= T) |
+| `ql/tools/type.py` | types text into the emulator for tests |
+
+Disk images use the `.img` extension.
+
+More: [ql/doc/DEVEL.md](ql/doc/DEVEL.md) (findings, decisions, status) and
+[ql/doc/TODO.md](ql/doc/TODO.md) (pending).

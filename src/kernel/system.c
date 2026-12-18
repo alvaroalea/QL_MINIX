@@ -858,7 +858,7 @@ register struct proc *rp;
  *==========================================================================*/
 PUBLIC struct bparam_s boot_parameters = {	/* overwritten if new boot */
 #if (MACHINE == QL)
-  DEV_FD0, DEV_FD0, 0, DSCANCODE, DPROCESSOR,	/* root = QDOS file (no RAM disk) */
+  DEV_FM0, DEV_FM0, 0, DSCANCODE, DPROCESSOR,	/* root = /dev/fm0 = QDOS file (no RAM disk) */
 #else
   DROOTDEV, DRAMIMAGEDEV, DRAMSIZE, DSCANCODE, DPROCESSOR,
 #endif

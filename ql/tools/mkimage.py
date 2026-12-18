@@ -7,7 +7,8 @@ components in order: kernel, mm, fs, init.  Each component is linked twice
 to find every 32-bit absolute address (relocation), and everything is
 concatenated, each part padded to 256-byte clicks.  Image file layout:
 
-  "QMX2", u32 loadlen, u32 memlen, u32 nrelocs, u32 rootname_off, blob[loadlen], u32 reloc[nrelocs]
+  "QMX3", u32 loadlen, u32 memlen, u32 nrelocs, u32 rootname_off, u32 fm_off, u32 bootparam_off,
+  blob[loadlen], u32 reloc[nrelocs]
 
 Relocation: *(u32*)(base+off) += base.  kernel's sizes[] is patched.
 """
@@ -78,7 +79,8 @@ def main():
     blob[so:so + 16] = tab
     # blob is fully materialised (bss zeroed): load all of it
     loadlen = len(blob)
-    hdr = b"QMX2" + struct.pack(">IIII", loadlen, len(blob), len(relocs), ksyms["ql_rootname"])
+    hdr = b"QMX3" + struct.pack(">IIIIII", loadlen, len(blob), len(relocs), ksyms["ql_rootname"],
+                                 ksyms["ql_fm"], ksyms["boot_parameters"])
     with open(out, "wb") as f:
         f.write(hdr)
         f.write(blob)

@@ -5,7 +5,7 @@
 #define I_MAP_SLOTS        8	/* max # of blocks in the inode bit map */
 #define ZMAP_SLOTS         8	/* max # of blocks in the zone bit map */
 #define NR_INODES         32	/* # slots in "in core" inode table */
-#define NR_SUPERS          5	/* # slots in super block table */
+#define NR_SUPERS          8	/* # slots in super block table */
 
 #define FS_STACK_BYTES  (272 * sizeof (char *)) /* size of file system stack */
 

@@ -33,7 +33,14 @@ char *argv[];
   }
   std_err(argv[1]);
   std_err(" mounted\n");
-  if ((fd = open(mounttable, O_RDWR)) < 0) exit(1);
+  /* Create the table if it does not exist yet (e.g. /etc/rc could not). */
+  if ((fd = open(mounttable, O_RDWR)) < 0 &&
+      (fd = creat(mounttable, 0644)) < 0) {
+	std_err("mount: cannot update ");
+	std_err(mounttable);
+	std_err("\n");
+	exit(1);
+  }
   lseek(fd, 0L, SEEK_END);	/* seek to EOF */
   write(fd, argv[1], strlen(argv[1]));
   write(fd, " is mounted on ", 15);

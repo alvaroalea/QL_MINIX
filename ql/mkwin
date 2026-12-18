@@ -1,0 +1,36 @@
+#!/bin/bash
+# Build a QXL.WIN hard disk image that boots Minix/QL from win1_.
+# usage: ./mkwin TOTAL_MB ROOT_MB USR_MB [OUT.win]      e.g. ./mkwin 16 2 12
+#   win1_boot, win1_qlboot, win1_minix_img   system image + loader
+#   win1_minix_root   (/dev/fm0) root file system, ROOT_MB MiB
+#   win1_minix_usr    (/dev/fm1) empty /usr file system, USR_MB MiB (mount /dev/fm1 /usr)
+# Minix V1 file systems are limited to 64 MiB each.
+set -e
+cd "$(dirname "$0")"
+if [ $# -lt 3 ]; then sed -n 2,7p "$0" | sed 's/^# \{0,1\}//'; exit 1; fi
+TOTAL=$1; ROOT=$2; USR=$3; OUT=${4:-build/minix.win}
+for v in $TOTAL $ROOT $USR; do case $v in ''|*[!0-9]*) echo "mkwin: sizes must be whole MiB"; exit 1;; esac; done
+[ $ROOT -ge 1 ] || { echo "mkwin: root must be at least 1 MiB"; exit 1; }
+[ $ROOT -le 64 ] && [ $USR -le 64 ] || { echo "mkwin: root and usr are limited to 64 MiB"; exit 1; }
+NEED=$((ROOT + USR + 1))		# +1 MiB for the system image, loader and WIN metadata
+if [ $NEED -gt $TOTAL ]; then
+	echo "mkwin: root($ROOT) + usr($USR) + 1 MiB of system files = $NEED MiB does not fit in $TOTAL MiB"
+	exit 1
+fi
+[ -f build/minix.img ] && [ -f disk_minix/qlboot ] || { echo "mkwin: run ./build.sh first"; exit 1; }
+
+T=$(mktemp -d); trap 'rm -rf $T' EXIT
+./mkroot.sh $((ROOT * 1024)) $T/minix_root >/dev/null
+if [ $USR -gt 0 ]; then
+	mkdir $T/empty
+	python3 tools/mkminixfs.py $T/minix_usr $((USR * 1024)) $((USR * 256)) $T/empty >/dev/null
+fi
+# QLBOOT_ARGS (optional) goes to qlboot, e.g. QLBOOT_ARGS='root=fm1 fm1=win1_minix_root'
+echo "10 EXEC win1_qlboot${QLBOOT_ARGS:+;\"$QLBOOT_ARGS\"}" > $T/boot
+
+rm -f $OUT
+qxltool -w $OUT $TOTAL MINIX </dev/null >/dev/null 2>&1
+CMD="wr $T/boot boot;wr disk_minix/qlboot qlboot;wr build/minix.img minix_img;wr $T/minix_root minix_root"
+[ $USR -gt 0 ] && CMD="$CMD;wr $T/minix_usr minix_usr"
+qxltool -w -c "$CMD;ls;info" $OUT </dev/null 2>&1 | grep -v '^EOM'
+echo "mkwin: wrote $OUT"

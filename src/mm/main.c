@@ -171,10 +171,10 @@ got_base:
 #if (CHIP == INTEL)
   printf("%c[H%c[J",033, 033);	/* go to top of screen and clear screen */
 #endif
-  printf("Memory size = %4dK     ", mem1);
-  printf("MINIX = %3dK     ", mem2);
-  printf("RAM disk = %4dK     ", mem3);
-  printf("Available = %dK\n\n", mem1 - mem2 - mem3);
+  printf("Memory= %2dK   ", mem1);
+  printf("MINIX= %1dK   ", mem2);
+  printf("RAM disk= %2dK   ", mem3);
+  printf("Free = %dK\n\n", mem1 - mem2 - mem3);
   if (mem1 - mem2 - mem3 < 32) {
 	printf("\nNot enough memory to run MINIX\n\n", NO_NUM);
 	sys_abort();

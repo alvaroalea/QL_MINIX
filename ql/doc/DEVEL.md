@@ -1,7 +1,4 @@
-# Minix 1.5 → Sinclair QL
-
-Base: Minix-ST 1.5 (`src/`), 68000, no MMU. Target: QL (68008), Gold Card,
-Super Gold Card (68020), sQLux. 640 KB – 4 MB RAM.
+# Minix/QL: development notes
 
 ## Findings on the ST port
 - fork() without MMU = "shadowing" (`src/kernel/stshadow.c`): the child keeps

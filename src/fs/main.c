@@ -188,8 +188,13 @@ PRIVATE void buf_pool()
 
   vir_bytes low_off, high_off;		/* only used on INTEL chips */
   phys_bytes org;
+  int i;
 
   bufs_in_use = 0;
+  for (i = 0; i < NR_BUFS; i++) {	/* point each header at its data block */
+	char *chunk = (i < BUF_CHUNK ? bufmem0 : i < 2 * BUF_CHUNK ? bufmem1 : bufmem2);
+	buf[i].b_data = chunk + (i % BUF_CHUNK) * BLOCK_SIZE;
+  }
   front = &buf[0];
   rear = &buf[NR_BUFS - 1];
 

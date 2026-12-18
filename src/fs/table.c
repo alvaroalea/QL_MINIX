@@ -111,6 +111,10 @@ PUBLIC struct dmap dmap[] = {
     tty_open,  rw_dev,      no_call,    TTY,         /* 4 = /dev/tty0 */
     no_call,   rw_dev2,     no_call,    TTY,         /* 5 = /dev/tty  */
     no_call,   rw_dev,      no_call,    PRINTER,     /* 6 = /dev/lp   */
+#if (MACHINE == QL)
+    no_call,   rw_dev,      no_call,    FLOPPY,      /* 7 = /dev/fm0  */
+    no_call,   rw_dev,      no_call,    FLOPPY,      /* 8 = /dev/qlctl */
+#endif
 };
 
 PUBLIC int max_major = sizeof(dmap)/sizeof(struct dmap);

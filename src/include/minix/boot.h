@@ -10,6 +10,7 @@
  * h/com.h defines RAM_DEV but only as the minor number.
  */
 #define DEV_FD0   0x200
+#define DEV_FM0   0x700	/* QL: /dev/fm0..fm15, block devices mapped to QDOS files */
 #define DEV_HD0   0x300
 #define DEV_RAM   0x100
 

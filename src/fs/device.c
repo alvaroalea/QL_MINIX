@@ -84,6 +84,9 @@ char *buff;			/* virtual address of the buffer */
   dev_mess.m_type   = (rw_flag == READING ? DISK_READ :
 		       rw_flag == WRITING ? DISK_WRITE : rw_flag);
   dev_mess.DEVICE   = (dev >> MINOR) & BYTE;
+#if (MACHINE == QL)
+  if (task == FLOPPY) dev_mess.DEVICE = dev;	/* qlio.c serves fd, fm and sd */
+#endif
   dev_mess.POSITION = pos;
   dev_mess.PROC_NR  = proc;
   dev_mess.ADDRESS  = buff;
