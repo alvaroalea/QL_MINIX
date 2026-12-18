@@ -7,6 +7,9 @@
 #define DEBOUT		/* debugging on console and/or printer */
 
 #include "kernel.h"
+#if (MACHINE == QL)
+extern unsigned short ql_base_clicks, ql_memtop_clicks;
+#endif
 #include <signal.h>
 #include <sgtty.h>
 
@@ -55,6 +58,10 @@ PUBLIC void tty_init()
 
   vduinit();
   kbdinit();
+#if (MACHINE == QL)
+  printf("Minix 1.5 for the Sinclair QL (image click %x, memtop click %x)\n",
+	 ql_base_clicks, ql_memtop_clicks);
+#endif
 #ifdef DEBOUT
   STuseCon = 1;		/* debugging putc() goes (also) to console */
 #endif

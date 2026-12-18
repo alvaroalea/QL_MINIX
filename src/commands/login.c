@@ -293,8 +293,8 @@ char *argv[];
 				argx[ap++] = bp;
 			}
 		}
-	} else
-	argx[ap] = (char *) NULL;
+	}
+	argx[ap] = (char *) NULL;	/* (was only done when pw_shell was empty) */
 
 	/* Set the environment */
 	strcpy(user, "USER=");

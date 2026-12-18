@@ -60,7 +60,7 @@
 #define READING            0	/* copy data to user */
 #define WRITING            1	/* copy data from user */
 
-#if (MACHINE != ATARI)
+#if (MACHINE != ATARI && MACHINE != QL)
 #define ABS             -999	/* this process means absolute memory */
 #endif
 

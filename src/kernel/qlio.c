@@ -1,0 +1,599 @@
+/* qlio.c - Minix/QL I/O through the QDOS ROM.
+ *
+ * One kernel task (the FLOPPY slot, see table.c) owns every QDOS channel:
+ *   - block devices: the root file system (and /usr) live in QDOS files
+ *     (<prefix>minix_root, <prefix>minix_usr) read/written with
+ *     FS.POSAB + IO.FSTRG/IO.SSTRG;
+ *   - the keyboard: a tiny QDOS console channel polled with IO.FBYTE;
+ *   - the serial ports ser1 and ser2 (tty lines 1 and 2): IO.FBYTE/IO.SBYTE.
+ * Every clock tick kb_timer() (kernel context) sends this task a HARD_INT so
+ * it polls the channels.  The QDOS calls run in user mode (qdos(), qlsys.s);
+ * the whole of Minix waits while QDOS works, so nothing here may block: all
+ * polling uses timeout 0.
+ *
+ * The serial transmitter/receiver logic is derived from rs232.c.
+ */
+#include "kernel.h"
+#include <signal.h>
+#include <minix/callnr.h>
+#include <minix/com.h>
+#include <sgtty.h>
+#include "proc.h"
+#include "tty.h"
+#include "qlqdos.h"
+
+#define RS_BUF_SIZE	 256	/* output buffer per serial line */
+#define SPARE		  16	/* leave room in buffer for echoes */
+#define THRESHOLD	  20	/* # chars to accumulate before msg */
+#define DEF_BAUD	1200
+
+#define ODD		   0
+#define EVEN		   1
+#define NONE		  -1
+#define DATA_LEN	   8	/* how much to shift sg_mode for len */
+
+#define NR_DRIVES_QL	   2
+#define SECTOR		 512
+
+PUBLIC char ql_rootname[40] = "flp1_";
+PUBLIC long ql_dbg[128];	/* patched by qlboot */
+
+PRIVATE struct rs_struct {
+  long rs_chan;			/* QDOS channel (0 = not open) */
+  int rs_busy;			/* line is idle or not */
+  int rs_left;			/* # chars left in buffer to output */
+  char *rs_next;		/* pointer to next char to output */
+  char rs_buf[RS_BUF_SIZE];	/* output buffer */
+  int rs_baud, rs_parity, rs_bits;	/* wanted line parameters */
+  int rs_reconf;		/* parameters changed: reopen */
+} rs_struct[NR_RS_LINES];
+
+PRIVATE message mess;
+PRIVATE long dchan[NR_DRIVES_QL];	/* open QDOS file per drive, 0 = closed */
+PRIVATE long kchan;			/* keyboard channel */
+PRIVATE char iobuf[1024] __attribute__((aligned(4)));
+PRIVATE int ioready;			/* QDOS channels have been opened */
+
+FORWARD void rs_write_done();
+FORWARD void rs_expand();
+FORWARD void serial_out();
+FORWARD void start_rs232();
+FORWARD void kbd_poll();
+FORWARD void rs_poll();
+FORWARD void qdos_init();
+FORWARD int do_rdwt();
+FORWARD void rs_open();
+FORWARD void kbd_key();
+FORWARD void qcat();
+
+PUBLIC void kbdinit() {}
+PUBLIC void kbdint() {}
+PUBLIC void fd_timer() {}
+
+/*===========================================================================*
+ *				kb_timer				     *
+ *===========================================================================*/
+PUBLIC void kb_timer()
+{
+/* Called by the clock handler on every tick: wake up the I/O task. */
+  if (ioready) {
+	interrupt(FLOPPY);
+  }
+}
+
+/*===========================================================================*
+ *				floppy_task				     *
+ *===========================================================================*/
+PUBLIC void floppy_task()
+{
+  register int r, caller, procno;
+
+  qdos_init();
+  ioready = 1;
+  while (TRUE) {
+	receive(ANY, &mess);
+	caller = mess.m_source;
+	if (caller == HARDWARE) {
+		kbd_poll();
+		rs_poll();
+		continue;
+	}
+	procno = mess.PROC_NR;
+	switch (mess.m_type) {
+	    case DISK_READ:
+	    case DISK_WRITE:	r = do_rdwt(&mess);		break;
+	    case SCATTERED_IO:	r = do_vrdwt(&mess, do_rdwt);	break;
+	    default:		r = EINVAL;			break;
+	}
+	mess.m_type = TASK_REPLY;
+	mess.REP_PROC_NR = procno;
+	mess.REP_STATUS = r;
+	send(caller, &mess);
+  }
+}
+
+PRIVATE void qcat(d, a, b)
+char *d, *a, *b;
+{
+  while ((*d = *a++) != 0) d++;
+  while ((*d++ = *b++) != 0) ;
+}
+
+/*===========================================================================*
+ *				qdos_init				     *
+ *===========================================================================*/
+PRIVATE void qdos_init()
+{
+  long ch;
+  int i;
+
+  /* The keyboard: QDOS delivers keys to the window that reads them.  A
+   * minimal console channel is enough. */
+#ifndef QLIO_NOKBD
+  ;
+#endif
+  for (i = 0; i < NR_RS_LINES; i++) {
+	rs_struct[i].rs_baud = DEF_BAUD;
+	rs_struct[i].rs_parity = NONE;
+	rs_struct[i].rs_bits = 8;
+#ifndef QLIO_NOSER
+	rs_open(i);
+#endif
+  }
+}
+
+/*===========================================================================*
+ *				do_rdwt					     *
+ *===========================================================================*/
+PRIVATE int do_rdwt(mp)
+register message *mp;
+{
+/* Read or write DISK_READ/DISK_WRITE data of a drive that is a QDOS file. */
+
+  register struct proc *rp;
+  int drive, n, got, chunk;
+  long pos, err, total, ch;
+  phys_bytes user;
+  char name[64];
+
+  drive = mp->DEVICE & 7;
+#ifdef QLIO_NODISK
+  return(EIO);
+#endif
+  if (drive >= NR_DRIVES_QL) return(EIO);
+  if (mp->COUNT == 0) return(0);
+  if (mp->COUNT < 0 || (mp->POSITION % SECTOR) != 0 || (mp->COUNT % SECTOR) != 0)
+	return(EINVAL);
+  rp = proc_addr(mp->PROC_NR);
+  user = umap(rp, D, (vir_bytes) mp->ADDRESS, (vir_bytes) mp->COUNT);
+  if (user == 0) return(EINVAL);
+
+  if (dchan[drive] == 0) {
+	qcat(name, ql_rootname, drive == 0 ? "minix_root" : "minix_usr");
+	if (qd_open(name, 0, &ch) != 0) return(EIO);
+	dchan[drive] = ch;
+  }
+  ch = dchan[drive];
+
+  rp->p_physio = 1;		/* disable (un)shadowing */
+  pos = mp->POSITION;
+  total = 0;
+  err = 0;
+  while (total < mp->COUNT) {
+	chunk = mp->COUNT - total;
+	if (chunk > sizeof(iobuf)) chunk = sizeof(iobuf);
+	if (qd_posab(ch, pos) != 0) { err = EIO; break; }
+	if (mp->m_type == DISK_READ) {
+		got = 0;
+		qd_fstrg(ch, iobuf, chunk, -1, &got);	/* EOF: short count */
+		for (n = got; n < chunk; n++) iobuf[n] = 0;
+		phys_copy((phys_bytes) iobuf, user + total, (phys_bytes) chunk);
+	} else {
+		phys_copy(user + total, (phys_bytes) iobuf, (phys_bytes) chunk);
+		got = 0;
+		if (qd_sstrg(ch, iobuf, chunk, -1, &got) != 0 || got != chunk) {
+			err = EIO;
+			break;
+		}
+	}
+	pos += chunk;
+	total += chunk;
+  }
+  rp->p_physio = 0;
+  if (err) return(err);
+  return((int) total);
+}
+
+/*===========================================================================*
+ *				keyboard				     *
+ *===========================================================================*/
+PUBLIC void kbdput(c, line)
+int c;
+int line;
+{
+  register int k;
+
+  if ( (k = tty_buf_count(tty_driver_buf)) >= tty_buf_max(tty_driver_buf))
+	return;			/* too many characters buffered: discard */
+  k <<= 1;			/* each entry uses two bytes */
+  tty_driver_buf[k+4] = c;
+  tty_driver_buf[k+5] = line;
+  tty_buf_count(tty_driver_buf)++;
+}
+
+PRIVATE void kbd_esc(c)
+int c;
+{
+  kbdput('\033', CONSOLE);
+  kbdput('[', CONSOLE);
+  kbdput(c, CONSOLE);
+}
+
+PRIVATE void kbd_key(c, alt)
+int c, alt;
+{
+/* Translate a QDOS key code into what a VT100 would send. */
+  if (alt) {			/* ALT+key: the code after the 0xFF prefix */
+	if (c >= 0xC0) return;
+	kbdput(c | 0x80, CONSOLE);
+	return;
+  }
+  switch (c) {
+	case 0xC0: kbd_esc('D'); return;	/* left */
+	case 0xC8: kbd_esc('C'); return;	/* right */
+	case 0xD0: kbd_esc('A'); return;	/* up */
+	case 0xD8: kbd_esc('B'); return;	/* down */
+	case 0xC2: kbdput('\b', CONSOLE); return;	/* CTRL-left: delete left */
+	case 0xCA: kbdput(0x7f, CONSOLE); return;	/* CTRL-right: DEL */
+  }
+  if (c >= 0x80) return;	/* other special keys: ignore */
+  kbdput(c, CONSOLE);
+}
+
+/* Keyboard: QDOS' own keyboard driver (IPC polling, repeat, shift states)
+ * fills the system keyboard queue (sysvar SV_KEYQ, $4C).  We take the codes
+ * out of it directly, so input does not depend on which QDOS window has the
+ * focus.  Queue header: +4 end, +8 next in, +12 next out, +16 first byte. */
+static long myq[8 + 64];	/* private keyboard queue (long aligned) */
+
+PRIVATE void kbd_takeq()
+{
+  /* Point SV_KEYQ at a queue of our own: the IPC keyboard driver inserts
+   * the keys there while the BASIC console keeps reading the old one. */
+  unsigned char *q = (unsigned char *) myq;
+  *(long *) (q + 0) = 0;
+  *(long *) (q + 4) = (long) (q + 16 + 128);
+  *(long *) (q + 8) = (long) (q + 16);
+  *(long *) (q + 12) = (long) (q + 16);
+  *(long *) 0x2804CL = (long) q;
+}
+
+PRIVATE void kbd_poll()
+{
+  register unsigned char *q, *out, *in;
+  int c, s, alt;
+  static int pend;
+
+  q = (unsigned char *) myq;
+  if (*(long *) 0x2804CL != (long) q) kbd_takeq();
+  alt = pend;
+  for (;;) {
+	in = (unsigned char *) *(long *) (q + 8);
+	out = (unsigned char *) *(long *) (q + 12);
+	if (out == in) break;
+	c = *out++;
+	if (out >= (unsigned char *) *(long *) (q + 4)) out = q + 16;
+	*(long *) (q + 12) = (long) out;
+	if (c == 0xFF) { alt = 1; continue; }
+	s = lock();
+	kbd_key(c & 0xFF, alt);
+	restore(s);
+	alt = 0;
+  }
+  pend = alt;
+  if (tty_buf_count(tty_driver_buf) > 0) rs_flush();
+}
+
+/*===========================================================================*
+ *				serial lines				     *
+ *===========================================================================*/
+PRIVATE void rs_open(i)
+int i;
+{
+/* (Re)open QDOS channel ser<i+1> with the wanted parameters. */
+  struct rs_struct *rs = &rs_struct[i];
+  char name[16];
+  long ch;
+  int n = 0;
+  static long last_baud;
+
+  if (rs->rs_chan) { qd_close(rs->rs_chan); rs->rs_chan = 0; }
+  name[n++] = 's'; name[n++] = 'e'; name[n++] = 'r';
+  name[n++] = '1' + i;
+  if (rs->rs_baud != last_baud) {
+	qd_baud(rs->rs_baud);
+	last_baud = rs->rs_baud;
+  }
+  /* SERn[parity][handshake][protocol]: parity o/e (none = omitted), i = ignore handshake
+   * (CTS is often not wired), r = raw (no CR/LF or ^Z processing).  Try the
+   * full name, then fall back to shorter ones the driver may prefer. */
+  {
+	static char *sfx[] = { "ir", "r", "" };
+	int e, t, k, p0 = n;
+	char par = (rs->rs_parity == ODD ? 'o' : rs->rs_parity == EVEN ? 'e' : 0);
+	for (t = 0; t < 4; t++) {
+		n = p0;
+		if (t == 0 && par) name[n++] = par;
+		for (k = 0; t > 0 && sfx[t - 1][k]; k++) name[n++] = sfx[t - 1][k];
+		if (t == 0) for (k = 0; sfx[0][k]; k++) name[n++] = sfx[0][k];
+		name[n] = 0;
+		e = qd_open(name, 0, &ch);
+		if (e == 0) { rs->rs_chan = ch; break; }
+	}
+  }
+  rs->rs_reconf = 0;
+}
+
+PRIVATE void rs_poll()
+{
+  register struct rs_struct *rs;
+  struct tty_struct *tp;
+  int i, c, s, n, got;
+
+  for (i = 0; i < NR_RS_LINES; i++) {
+	rs = &rs_struct[i];
+	if (rs->rs_reconf) rs_open(i);
+	if (rs->rs_chan == 0) continue;
+
+	/* input */
+	for (n = 0; n < 64; n++) {
+		if (qd_fbyte(rs->rs_chan, 0, &c) != 0) break;
+		s = lock();
+		if (tty_buf_count(tty_driver_buf) < tty_buf_max(tty_driver_buf))
+			kbdput(c & 0xFF, i + NR_CONS);
+		restore(s);
+	}
+	/* output */
+	while (rs->rs_left > 0) {
+		if (qd_sbyte(rs->rs_chan, *rs->rs_next & 0xFF, 0) != 0) break;
+		s = lock();
+		rs->rs_next++;
+		rs->rs_left--;
+		restore(s);
+	}
+	if (rs->rs_busy && rs->rs_left == 0) {
+		s = lock();
+		rs_write_done(i + NR_CONS);
+		restore(s);
+	}
+  }
+  if (tty_buf_count(tty_driver_buf) > 0 || output_done > 0) rs_flush();
+}
+
+PRIVATE void rs_write_done(line)
+int line;
+{
+/* The current rs_buf has been sent completely (was rs_write_int). */
+  struct tty_struct *tp;
+  struct rs_struct *rs;
+
+  rs = &rs_struct[line - NR_CONS];
+  tp = &tty_struct[line];
+  rs->rs_busy = FALSE;
+  rs->rs_next = &rs->rs_buf[0];
+  if (tp->tty_outleft > 0) {
+	serial_out(tp);			/* copy the next chunk to rs_buf */
+	return;
+  }
+  if (tp->tty_waiting == WAITING) {
+	tp->tty_waiting = COMPLETED;	/* mark this line as done */
+	output_done++;			/* # of RS232 lines now completed */
+  }
+}
+
+PUBLIC void rs_flush()
+{
+  int s = lock();
+
+  flush_flag = 0;
+  if (tty_buf_count(tty_driver_buf) == 0 && output_done == 0) {
+	restore(s);
+	return;
+  }
+  interrupt(TTY);		/* send a message to the tty task */
+  restore(s);
+}
+
+PRIVATE void start_rs232(tp)
+struct tty_struct *tp;
+{
+  int old_state;
+
+  old_state = lock();
+  serial_out(tp);
+  restore(old_state);
+}
+
+PRIVATE void serial_out(tp)
+register struct tty_struct *tp;
+{
+  int bytes = 0;
+  int line;
+  char c, *limit;
+  register struct rs_struct *rs;
+  char *charptr = (char *)tp->tty_phys;
+
+  if (tp->tty_inhibited != RUNNING) return;
+
+  line = tp - &tty_struct[0];
+  rs = &rs_struct[line - NR_CONS];
+  limit = &rs->rs_buf[RS_BUF_SIZE - SPARE];
+
+  while (tp->tty_outleft > 0 && (rs->rs_next + rs->rs_left) < limit) {
+	c = *charptr++;
+	bytes++;
+	tp->tty_outleft--;
+	if (c < ' ') {
+		rs_expand(tp, rs, c);
+	} else {
+		*(rs->rs_next + rs->rs_left) = c;
+		rs->rs_left++;
+		tp->tty_column++;
+	}
+  }
+  tp->tty_cum += bytes;
+  tp->tty_phys += bytes;
+
+  if (!rs->rs_busy) rs->rs_busy = TRUE;	/* qdos poll sends it */
+}
+
+PUBLIC void rs_out_char(tp, c)
+register struct tty_struct *tp;
+char c;
+{
+/* Output a character on an RS232 line (echo). */
+  int line, old_state;
+  register struct rs_struct *rs;
+
+  old_state = lock();
+  line = tp - tty_struct;
+  rs = &rs_struct[line - NR_CONS];
+  if (rs->rs_next + rs->rs_left == &rs->rs_buf[RS_BUF_SIZE]) {
+	restore(old_state);
+	return;			/* full */
+  }
+  rs_expand(tp, rs, c);
+  if (!rs->rs_busy) rs->rs_busy = TRUE;
+  restore(old_state);
+}
+
+PRIVATE void rs_expand(tp, rs, c)
+register struct tty_struct *tp;
+register struct rs_struct *rs;
+char c;
+{
+  int mode, count, count1;
+  char *deposit;
+
+  mode = tp->tty_mode;
+  deposit = rs->rs_next + rs->rs_left;
+
+  switch(c) {
+	case '\b':
+		tp->tty_column -= 2;
+		break;
+	case '\r':
+		tp->tty_column = -1;
+		break;
+	case '\n':
+		if (mode & CRMOD) {
+			*deposit++ = '\r';
+			rs->rs_left++;
+			tp->tty_column = -1;
+		}
+		break;
+	case '\t':
+	 	count = 8 - (tp->tty_column % 8);
+		count1 = count;
+		if ((mode & XTABS) == XTABS) {
+			while (count1--) *deposit++ = ' ';
+			rs->rs_left += count;
+			tp->tty_column += count;
+			return;
+		} else {
+			tp->tty_column += count - 1;
+		}
+  }
+  *deposit = c;
+  rs->rs_left++;
+  tp->tty_column++;
+}
+
+PUBLIC int tty_o_done()
+{
+/* A write request on an RS232 line has completed.  Send FS a message. */
+  int replyee, caller, old_state;
+  struct tty_struct *tp;
+
+  old_state = lock();
+  for (tp = &tty_struct[NR_CONS]; tp < &tty_struct[NR_CONS+NR_RS_LINES]; tp++){
+	if (tp->tty_waiting == COMPLETED) {
+		replyee = (int) tp->tty_otcaller;
+		caller = (int) tp->tty_outproc;
+		tty_reply(REVIVE, replyee, caller, tp->tty_cum, 0L, 0L);
+		tp->tty_waiting = NOT_WAITING;
+		output_done--;
+		restore(old_state);
+		(proc_addr(tp->tty_outproc))->p_physio = 0;
+		return(1);
+	}
+  }
+  restore(old_state);
+  return(0);
+}
+
+PUBLIC void rs_sig(tp)
+struct tty_struct *tp;
+{
+/* Called when a DEL character is typed.  It resets the output. */
+  int line;
+  struct rs_struct *rs;
+
+  line = tp - tty_struct;
+  rs = &rs_struct[line - NR_CONS];
+  rs->rs_left = 0;
+  rs->rs_busy = FALSE;
+  rs->rs_next = &rs->rs_buf[0];
+}
+
+PUBLIC void init_rs232()
+{
+  register struct tty_struct *tp;
+  register struct rs_struct *rs;
+
+  for (tp = &tty_struct[NR_CONS]; tp < &tty_struct[NR_CONS+NR_RS_LINES]; tp++){
+	tp->tty_inhead = tp->tty_inqueue;
+	tp->tty_intail = tp->tty_inqueue;
+	tp->tty_mode = RAW | BITS8;
+	tp->tty_devstart = (int (*)())start_rs232;
+	tp->tty_erase	= ERASE_CHAR;
+	tp->tty_kill	= KILL_CHAR;
+	tp->tty_intr	= INTR_CHAR;
+	tp->tty_quit	= QUIT_CHAR;
+	tp->tty_xon	= XON_CHAR;
+	tp->tty_xoff	= XOFF_CHAR;
+	tp->tty_eof	= EOT_CHAR;
+	tp->tty_makebreak = ONE_INT;
+	tp->tty_speed = ((DEF_BAUD/100) << 8) | (DEF_BAUD/100);
+  }
+  for (rs = &rs_struct[0]; rs < &rs_struct[NR_RS_LINES]; rs++) {
+	rs->rs_next = &rs->rs_buf[0];
+	rs->rs_left = 0;
+	rs->rs_busy = FALSE;
+	rs->rs_baud = DEF_BAUD;
+	rs->rs_parity = NONE;
+	rs->rs_reconf = 1;	/* open the channel at the first poll */
+  }
+}
+
+PUBLIC void set_uart(line, mode, speeds)
+int line;			/* which line number (>= NR_CONS) */
+int mode;			/* sgtty.h sg_mode word */
+int speeds;			/* low byte is input speed, next is output */
+{
+/* Record the line parameters; the I/O task reopens the QDOS channel. */
+  int in_baud, parity;
+  struct rs_struct *rs = &rs_struct[line - NR_CONS];
+
+  in_baud = 100 * (speeds & BYTE);
+  if (in_baud == 100) in_baud = 110;
+  parity = NONE;
+  if (mode & ODDP) parity = ODD;
+  if (mode & EVENP) parity = EVEN;
+  if (in_baud != rs->rs_baud || parity != rs->rs_parity) {
+	rs->rs_baud = in_baud;
+	rs->rs_parity = parity;
+	rs->rs_reconf = 1;
+  }
+  tty_struct[line].tty_speed = (((100 * ((speeds >> 8) & BYTE)) / 100) << 8) | (in_baud / 100);
+}

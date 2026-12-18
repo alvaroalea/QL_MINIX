@@ -404,7 +404,7 @@ unsigned bytes_ahead;		/* bytes beyond position for immediate use */
   if (block_spec)
 	dev_size = rip->i_size;
   else
-#if (MACHINE == ATARI)
+#if (MACHINE == ATARI || MACHINE == QL)
 	dev_size =  80L * 2 * 9 * 512;	/* can be 80L*1*9*512 as well */
 #else
 	dev_size =  80L * 2 * 15 * 512;	/* change to your usual floppy size */

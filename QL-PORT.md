@@ -1,0 +1,190 @@
+# Minix 1.5 → Sinclair QL
+
+Base: Minix-ST 1.5 (`src/`), 68000, no MMU. Target: QL (68008), Gold Card,
+Super Gold Card (68020), sQLux. 640 KB – 4 MB RAM.
+
+## Findings on the ST port
+- fork() without MMU = "shadowing" (`src/kernel/stshadow.c`): the child keeps
+  the parent's addresses; images are swapped in RAM (`flipclicks`) on context
+  switch. exec relocates the binary at load time (`src/mm/exec.c`, GEMDOS
+  relocation table, longs only). MM/FS are hardware independent.
+- Hardware-specific: kernel `st*.c`, `stmpx.s`, `stdskclks.s`, `rs232.c`,
+  `lib/atari/*.s` (ACK EM runtime helpers + crt/sendrec/catchsig/setjmp).
+- Syscalls use `trap #0` (lib/atari/sendrec.s). On QDOS TRAP #0 = enter
+  supervisor mode, so the syscall stub must be redesigned.
+
+## Decisions
+1. I/O through QDOS ROM (traps #2/#3): keyboard, serial, storage.
+   Own code for console (framebuffer 0x20000), clock, scheduler, memory.
+2. Root FS = Minix FS inside a QDOS file (loopback image) accessed with
+   FS.POSTN/IO.FSTRG; `qdosdir/qdosread/qdoswrite` tools for QDOS media.
+3. Code must be plain 68000 (68008/Gold Card) with the exception frame
+   isolated so 68020 (SGC) can be supported (format word, MOVE SR priv.).
+4. Minix runs as a QDOS job; 50 Hz tick from the QDOS poll list
+   (MT.LPOLL), not from vector patching (QL vectors are in ROM).
+5. Toolchain: gcc m68k cross (`-m68000 -ffreestanding -std=gnu89`) + GNU as.
+   Drops the ~35 ACK EM runtime helper files in lib/atari.
+
+## Phases
+1. QDOS job "hello" on sQLux (vasm), print to framebuffer.
+2. Kernel skeleton: context switch, tick, console.
+3. Block driver on QDOS file; MM/FS/init/sh.
+4. qdos* tools, serial, national keyboards.
+5. Hardware variants (SGC 68020), real-hardware testing.
+
+## Dev environment (verified 2026-12-17)
+- Toolchain: `~/qdos-gcc16/bin` (GCC 16.2, `qdos-gcc`). Link workaround until
+  the libc.a index is fixed: `-Wl,-u,.GXLMUL -Wl,-u,__MT_IPCOM`.
+- Emulator: `~/src/sQLux-mcp/build/sqlux` (not the toolchain's copy).
+- Tests: `ql/tools/qtest.py --cwd <dir with sqlux.ini> --shot x.png --mem 0x20000:16`
+  starts a private headless sQLux through its MCP bridge, never touches the
+  session's own instance.
+- Phase 1 done: `ql/phase1` (hello job drawing into the framebuffer, booted
+  from a host directory mapped as FLP1 via `boot` BASIC file).
+
+## Phase 2 findings (verified on Minerva 1.98 and JS, sQLux)
+- **Syscall entry = TRAP #5..#15 via MT.TRAPV** (`trap #1`, d0=7, d1=-1 for the
+  current job, a1=table). Vector for TRAP #n is read from `a1 + 0x0c + 4*n`
+  (so `a1 = &vec[0] - 0x20` for TRAP #5). The table is **per job**: poking
+  sysvar $50 directly is undone by the scheduler. The handler runs in
+  supervisor mode (SR=$2000) on the QDOS supervisor stack, stacked frame is a
+  normal 68000 one, and ends with `rte`. `trap #0` stays free for QDOS.
+  => all Minix processes live in ONE QDOS job; Minix's `trap #0` becomes
+  `trap #5` in `lib/*/sendrec.s` and the kernel entry.
+- **Tick**: MT.LPOLL (`trap #1`, d0=28, a0=link block {next, routine}) calls
+  the routine at 50 Hz (measured 49.6/s). Link block must stay in memory.
+- **Constraint**: QDOS traps compute the sysvar base as `sp & 0xFFFF8000`, so
+  they must be called with SP inside the 32 KB block at $28000. Any Minix
+  task stack elsewhere needs a switch back to the QDOS supervisor stack
+  around QDOS I/O calls.
+- Experiments: `ql/phase2/trap5.c`, `ql/phase2/poll.c`
+  (run with `ql/tools/qtest.py`, `--ini js.ini` for the original ROM).
+
+## Phase 2c: toy kernel with preemption (verified, Minerva 1.98 + JS)
+`ql/phase2/toy/` (`toy.c`, `gen_procs.py` -> `procs.inc`; run with
+`toy.ini`/`toyjs.ini`). Three user-mode processes with private stacks,
+syscall + yield through TRAP #5, round-robin; 0 register errors and 0 CCR
+errors over ~400 preemptions (each process continuously checks d3-d7,a2-a5
+and the condition codes).
+
+How preemption works (all QDOS-ROM independent):
+- QDOS interrupt handler and traps derive the sysvar base from SP, so Minix
+  code must run in USER mode (SSP = QDOS supervisor stack) and the kernel on
+  that stack; supervisor-mode tasks with private stacks are impossible.
+- The MT.LPOLL routine (50 Hz) acts only if: our job is current (`sv+$64`),
+  no preempt pending, the frame at `base-6` has S=0 and the word before the
+  stacked PC is not `trap #5` (a trap frame is also at `base-6`; that test
+  tells it apart from an interrupt frame, errors only skip a tick).
+  It then rewrites the stacked PC to `pstub` and records PC/SR.
+- `pstub` (user mode) pushes d0 on the user stack and does `trap #5` with
+  d0=-1; the kernel pops d0, restores PC and CCR from the saved values and
+  reschedules. The preempted process sees no difference.
+- Kernel entry `k5` saves d0-a6+USP on the QDOS stack, calls C
+  `kernel(frame*)` which copies frames in/out of the proc table, restores,
+  `rte`. This is the shape `stmpx.s` has to take.
+
+## Kernel port analysis (src/kernel, Minix-ST 1.5)
+- **int is 16 bits** in the ST port (`sendrec.s`: `move.w 4(sp),d1; move.l
+  6(sp),a0`). Keep it: smaller/faster on the 8-bit-bus 68008. Needs a compiler
+  with `-mshort`. qdos-gcc 16 REFUSES it ("QDOS R1 requires ... 32-bit int"),
+  so kernel/mm/fs/libc/commands are built with a generic ELF `m68k-linux-gnu-gcc`
+  (`-m68000 -mshort -std=gnu89 -ffreestanding -fno-pic`) and `ld`/`objcopy`;
+  qdos-gcc/vasm remain for the QDOS-side boot loader job.
+  (On this host only `cpp-12-m68k-linux-gnu` is installed; cc1 is missing:
+  `sudo apt install gcc-m68k-linux-gnu`.)
+- ST kernel structure to adapt: `stmpx.s` (save/restart + vector table) ->
+  new `qlmpx.s`; `stmain.c` main() builds proc table from `sizes[]`;
+  tasks run in S-mode with their own stacks (psw 0x2200): impossible here
+  (see phase 2c) -> tasks run in USER mode in the same job; `lock()/unlock()/
+  restore()` (privileged SR ops) become a `nopreempt` flag honoured by the
+  poll routine; missed ticks are replayed on the next kernel entry.
+- `proc[]` starts with `struct stackframe_s` (d0-a6, sp, pc, psw): matches the
+  toy kernel frame idea; `restart` must force user mode (psw & 0xff).
+- Boot image: `tools/build.c` concatenates kernel+mm+fs+init and relocates
+  them for load address 0 using the GEMDOS reloc tables. For QL the image
+  is loaded at a runtime address: keep the reloc list in the image and let
+  the QDOS loader job add the base. Replace `tools/boot.s` by that loader.
+- QDOS services (disk image file, keyboard, serial) are reached from tasks via
+  a new kernel call that switches to the QDOS supervisor stack, executes the
+  QDOS trap, and returns (ERR.NC -> retry/yield).
+
+## Status: kernel boots (milestone 1, 2026-12-18)
+`ql/build.sh` builds everything; `ql/tools/runminix.py [ini] [png] [secs]`
+boots it in a private headless sQLux and prints the dummy counters.
+Verified on Minerva 1.98 (768 KB, 4 MB) and JS (640 KB).
+
+What runs: the real Minix 1.5 kernel (proc.c, system.c, clock.c, tty.c,
+memory.c, ... unchanged except for `MACHINE == QL` conditions) with its tasks
+(TTY, clock, sys, mem, printer, floppy stub, winchester stub, idle) in user
+mode inside one QDOS job; 3 dummy "mm/fs/init" programs (ql/dummy) get
+scheduled by Minix priorities: mm/fs block in receive(ANY), init is preempted
+at 50 Hz.  New files: `src/kernel/{qlmpx.s,qlsys.s,qlmain.c,qlvdu.c,qlutil.c,
+qlstub.c,ql.ld}`, `ql/boot/qlboot.c` (QDOS loader job), `ql/tools/mkimage.py`
+(image packer with relocation by double-link diff), `ql/dummy/dummy.c`.
+
+Build/compile gotchas found:
+- gcc (m68k, even with -m68000 -mstrict-align) MERGES byte stores into
+  misaligned long stores -> address error on 68000.  Always use
+  `-fno-store-merging`.  Also `-fno-ivopts` (ICE with -mshort) and
+  `-std=gnu89 -mshort -ffreestanding -fno-pic`.
+- K&R code needs FORWARD prototypes before use (static after implicit decl).
+- QDOS libc.a index defect: link with `-Wl,-u,` for .GXLMUL __MT_IPCOM
+  __FS_FLUSH __FS_POS __IO_SBYTE.
+- Console: 64x32 text with font8 on the mode-4 screen (qlvdu.c).
+- qlmpx.s has a small trace (ql_tr, ql_ring) useful with ql/tools/peek.py
+  (reads kernel symbols from the running emulator; image base is printed by
+  qlboot).
+
+## Status: boots to a login/shell (milestone 2, 2026-12-18)
+`ql/build.sh` (kernel + image + `disk_minix/`), `ql/build_lib.sh`,
+`ql/build_cmds.sh name...`, `ql/build_sh.sh` (sh, -O0) and `ql/mkroot.sh`
+(builds `disk_minix/minix_root`, a Minix V1 file system in a QDOS file).
+Run with `sqlux -f ql/minix.ini` (maps `ql/disk_minix` as flp1; `boot` there
+does `EXEC flp1_qlboot`).  About 14 s later: banner, `/etc/rc`, `login:`;
+`root` (no password) gives `# `.  Verified: ls, cat, echo, pwd, fork/exec/wait,
+sbrk, disk reads from the QDOS file, console I/O, and serial ports.
+
+I/O design (`src/kernel/qlio.c`, replaces the FLOPPY task slot):
+- disk: `/dev/fd0` = QDOS file `<prefix>minix_root`, `fd1` = `<prefix>minix_usr`
+  (read/written with IO.FSTRG/IO.SSTRG + FS.POSAB).
+- console: `qlvdu.c` draws 64x32 text straight into screen memory.  Keys are
+  read from QDOS' keyboard queue: the task points SV_KEYQ (0x2804C) at a
+  private 64-byte queue and pops codes from it on every tick (QDOS inserts
+  them there).  Channel-based input (`IO.FBYTE` on a CON channel) only ever
+  delivered the first key, and KEYROW over IPC is far too slow.
+- serial: `ser1`/`ser2` are opened as `ser<n>[o|e]ir` (ignore handshake, raw;
+  `h` stalls when CTS is not wired, a parity letter `n` is a bad name) and
+  polled with IO.FBYTE/IO.SBYTE on every tick; baud via `MT.BAUD`.  Tested
+  with sQLux `SER1 = <pty>`: output and input both work.
+
+Gotchas found on the way (all fixed; keep in mind for new code):
+- **The libgcc of m68k-linux-gnu is 68020 code** (`bsr.l`, `mulu.l`...).  Use
+  `ql/rt/lgcc.s` (`__mulsi3 __udivsi3 __umodsi3 __divsi3 __modsi3`), linked
+  into libc.a and before libgcc for the kernel.  Symptom: garbage `%d`.
+- `va_arg` as in the old `stdarg.h` produced 16-bit index arithmetic with
+  -mshort; `stdarg.h` now uses a statement expression.  `printk.c` was rewritten.
+- `-fno-tree-scev-cprop` (truncates long pointers to 16 bits in loops);
+  `phys_copy`, `zeroclicks`, `flipclicks` are assembly (`qlsys.s`).
+- User programs must keep `_end` (initial break) 4-aligned (`user.ld`): an odd
+  `sbrk` result made `execve` store longs at an odd address; QDOS kills the
+  job on the address error and the machine just looks hung (ticks stop).
+- `restart` must clear `ql_nopreempt` on kernel exit (only kernel call 5 keeps
+  it), otherwise the poll routine stops preempting after the first `unhold()`.
+- `sh` miscompiles at -O1/-O2 (cause unknown); it is built at -O0.  The other
+  commands are built at -O2 and work.
+- CPU exceptions are hooked (`exc_setup`/`excgen` in `qlmpx.s`): the ROM's
+  common exception code (0x1b2 in Minerva 1.98) jumps through the MT.TRAPV
+  table, whose first 7 slots are address error, illegal, divide by zero, CHK,
+  TRAPV, privilege violation and trace (TRAP #5.. follow).  A fault in user
+  mode of the Minix job becomes SIGBUS/SIGILL/SIGFPE for the guilty process
+  (`ql_exc` -> `trap()`); the shell survives (`ql/test/bad.c`).  Faults in any
+  other job, or in supervisor mode, go to the ROM's default path, located at
+  start-up by pattern (`tst.l 80(a6)/bne` after the stubs' common entry); only
+  checked on Minerva 1.98.  Bus errors and wild jumps that stay in RAM are not
+  caught (vector 2 is ignored by the ROM).  All user programs are built with
+  -mstrict-align.
+
+Not done yet / ideas: 68020 (Super Gold Card) exception frames are untested on
+real hardware; BASIC (job 0) still sees keystrokes; cal, mref, whatsnew and sed
+do not compile with gcc; qdos host-side tools; unmodified password handling
+(`root` has no password in `rootfs/etc/passwd`).

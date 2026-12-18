@@ -34,9 +34,13 @@
  * The order of the names here MUST agree with the numerical values assigned to
  * the tasks in <minix/com.h>.
  */
+#if (MACHINE == QL)
+#define SMALL_STACK	(128 * sizeof (char *))	/* gcc code and QDOS calls need more */
+#else
 #define SMALL_STACK	(128 * sizeof (char *))
+#endif
 
-#if (MACHINE == ATARI)
+#if (MACHINE == ATARI || MACHINE == QL)
 #define	TTY_STACK	(2 * SMALL_STACK)
 #define IDLE_STACK	SMALL_STACK
 #else

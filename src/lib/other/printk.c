@@ -1,257 +1,118 @@
 #include <lib.h>
-#include <stdarg.h>
 
-/* three compile time options:
- *	NO_LONGD	%d and %ld/%D are equal
- *	NO_FLOAT	abort on %e, %f and %g
+/* printk(fmt, ...): formatted output to putc().
+ * Rewritten for gcc (-mshort): the original walked the stack with pointer
+ * arithmetic that gcc miscompiles when int is 16 bits.  Supports %d %u %x %o
+ * %c %s, the long variants (%ld, %D, %U, %X, %O), field width, '-', '0' and '*'.
  */
 
-#define	NO_FLOAT
-
-#ifdef NO_FLOAT
-#define	MAXDIG		11	/* 32 bits in radix 8 */
-#else
-#define	MAXDIG		128	/* this must be enough */
-#endif
+#define MAXDIG	12
 
 _PROTOTYPE( void putc, (int ch));	/* user-supplied, should be putk */
 
-PRIVATE _PROTOTYPE( char *_itoa, (char *p, unsigned num, int radix));
-#ifndef NO_LONGD
-PRIVATE _PROTOTYPE( char *ltoa, (char *p, unsigned long num, int radix));
-#endif
-
-PRIVATE char *_itoa(p, num, radix)
-register char *p;
-register unsigned num;
-register radix;
+static char *numtoa(buf, num, radix)
+char *buf;
+unsigned long num;
+int radix;
 {
-  register i;
-  register char *q;
+  /* Convert NUM into digits at the end of BUF; return pointer to first digit. */
+  char *q = buf + MAXDIG;
+  int i;
 
-  q = p + MAXDIG;
-  do {
-        i = (int) (num % radix);
-        i += '0';
-        if (i > '9') i += 'A' - '0' - 10;
-        *--q = i;
-  } while (num = num / radix);
-  i = p + MAXDIG - q;
-  do
-        *p++ = *q++;
-  while (--i);
-  return(p);
-}
-
-#ifndef NO_LONGD
-PRIVATE char *ltoa(p, num, radix)
-register char *p;
-register unsigned long num;
-register radix;
-{
-  register i;
-  register char *q;
-
-  q = p + MAXDIG;
   do {
 	i = (int) (num % radix);
 	i += '0';
 	if (i > '9') i += 'A' - '0' - 10;
 	*--q = i;
-  } while (num = num / radix);
-  i = p + MAXDIG - q;
-  do
-	*p++ = *q++;
-  while (--i);
-  return(p);
+	num = num / radix;
+  } while (num != 0);
+  return(q);
 }
 
-#endif
-
-#ifndef NO_FLOAT
-extern char *_ecvt();
-extern char *_fcvt();
-extern char *_gcvt();
-#endif
-
-#define	GETARG(typ)	va_arg(args, typ)
-
-void printk(fmt, arg1)
-register char *fmt;
-int arg1;
+void printk(char *fmt, ...)
 {
-  char buf[MAXDIG + 1];		/* +1 for sign */
-  register int *args = &arg1;
-  register char *p;
-  register char *s;
-  register c;
-  register i;
-  register short width;
-  register short ndigit;
-  register ndfnd;
-  register ljust;
-  register zfill;
-#ifndef NO_LONGD
-  register lflag;
-  register long l;
-#endif
+  __builtin_va_list args;
+  char buf[MAXDIG + 2];
+  char *s, *p;
+  int c, width, ljust, zfill, radix, lflag, neg, len;
+  long l;
+  unsigned long ul;
 
+  __builtin_va_start(args, fmt);
   for (;;) {
 	c = *fmt++;
-	if (c == 0) return;
+	if (c == 0) break;
 	if (c != '%') {
 		putc(c);
 		continue;
 	}
-	p = buf;
-	s = buf;
 	ljust = 0;
-	if (*fmt == '-') {
-		fmt++;
-		ljust++;
-	}
 	zfill = ' ';
-	if (*fmt == '0') {
-		fmt++;
-		zfill = '0';
-	}
-	for (width = 0;;) {
+	if (*fmt == '-') { fmt++; ljust = 1; }
+	if (*fmt == '0') { fmt++; zfill = '0'; }
+	width = 0;
+	for (;;) {
 		c = *fmt++;
-		if (c >= '0' && c <= '9')
-			c -= '0';
-		else if (c == '*')
-			c = GETARG(int);
-		else
-			break;
-		width *= 10;
-		width += c;
+		if (c >= '0' && c <= '9') width = width * 10 + (c - '0');
+		else if (c == '*') width = __builtin_va_arg(args, int);
+		else break;
 	}
-	ndfnd = 0;
-	ndigit = 0;
-	if (c == '.') {
-		for (;;) {
-			c = *fmt++;
-			if (c >= '0' && c <= '9')
-				c -= '0';
-			else if (c == '*')
-				c = GETARG(int);
-			else
-				break;
-			ndigit *= 10;
-			ndigit += c;
-			ndfnd++;
-		}
-	}
-#ifndef NO_LONGD
 	lflag = 0;
-#endif
 	if (c == 'l' || c == 'L') {
-#ifndef NO_LONGD
-		lflag++;
-#endif
+		lflag = 1;
 		if (*fmt) c = *fmt++;
 	}
+	neg = 0;
+	s = buf;
+	len = 0;
 	switch (c) {
-	    case 'X':
-#ifndef NO_LONGD
-		lflag++;
-#endif
-	    case 'x':
-		c = 16;
-		goto oxu;
-	    case 'U':
-#ifndef NO_LONGD
-		lflag++;
-#endif
-	    case 'u':
-		c = 10;
-		goto oxu;
-	    case 'O':
-#ifndef NO_LONGD
-		lflag++;
-#endif
-	    case 'o':
-		c = 8;
-  oxu:
-#ifndef NO_LONGD
-		if (lflag) {
-			p = ltoa(p, (unsigned long)GETARG(long), c);
-			break;
-		}
-#endif
-		p = _itoa(p, (unsigned int)GETARG(int), c);
-		break;
-	    case 'D':
-#ifndef NO_LONGD
-		lflag++;
-#endif
+	    case 'D': lflag = 1;
 	    case 'd':
-#ifndef NO_LONGD
-		if (lflag) {
-			if ((l = GETARG(long)) < 0) {
-				*p++ = '-';
-				l = -l;
-			}
-			p = ltoa(p, (unsigned long)l, 10);
-			break;
+		if (lflag) l = __builtin_va_arg(args, long);
+		else l = __builtin_va_arg(args, int);
+		if (l < 0) { neg = 1; ul = -l; } else ul = l;
+		radix = 10;
+		goto number;
+	    case 'U': lflag = 1;
+	    case 'u': radix = 10; goto unsign;
+	    case 'X': lflag = 1;
+	    case 'x': radix = 16; goto unsign;
+	    case 'O': lflag = 1;
+	    case 'o': radix = 8;
+	    unsign:
+		if (lflag) ul = __builtin_va_arg(args, unsigned long);
+		else ul = (unsigned int) __builtin_va_arg(args, int);
+	    number:
+		p = numtoa(buf, ul, radix);
+		len = buf + MAXDIG - p;
+		s = p;
+		if (neg) {
+			if (zfill == '0') { putc('-'); width--; }
+			else { *--s = '-'; len++; }
 		}
-#endif
-		if ((i = GETARG(int)) < 0) {
-			*p++ = '-';
-			i = -i;
-		}
-		p = _itoa(p, (unsigned int)i, 10);
 		break;
-#ifdef NO_FLOAT
-	    case 'e':
-	    case 'f':
-	    case 'g':
-		zfill = ' ';
-		*p++ = '?';
-		break;
-#else
-	    case 'e':
-		if (ndfnd == 0) ndigit = 6;
-		ndigit++;
-		p = _ecvt(p, GETARG(double), ndigit);
-		break;
-	    case 'f':
-		if (ndfnd == 0) ndigit = 6;
-		p = _fcvt(p, GETARG(double), ndigit);
-		break;
-	    case 'g':
-		if (ndfnd == 0) ndigit = 6;
-		p = _gcvt(p, GETARG(double), ndigit);
-		break;
-#endif
 	    case 'c':
 		zfill = ' ';
-		*p++ = GETARG(int);
+		buf[0] = __builtin_va_arg(args, int);
+		s = buf;
+		len = 1;
 		break;
 	    case 's':
 		zfill = ' ';
-		if ((s = GETARG(char *)) == 0) s = "(null)";
-		if (ndigit == 0) ndigit = 32767;
-		for (p = s; *p && --ndigit >= 0; p++);
+		s = __builtin_va_arg(args, char *);
+		if (s == 0) s = "(null)";
+		for (len = 0; s[len] != 0; len++) ;
 		break;
-	    default:	*p++ = c;	  		break;
+	    default:
+		buf[0] = c;
+		s = buf;
+		len = 1;
+		break;
 	}
-	i = p - s;
-	if ((width -= i) < 0) width = 0;
-	if (ljust == 0) width = -width;
-	if (width < 0) {
-		if (*s == '-' && zfill == '0') {
-			putc(*s++);
-			i--;
-		}
-		do
-			putc(zfill);
-		while (++width != 0);
-	}
-	while (--i >= 0) putc(*s++);
-	while (width) {
-		putc(zfill);
-		width--;
-	}
+	width -= len;
+	if (!ljust) while (width-- > 0) putc(zfill);
+	while (len-- > 0) putc(*s++);
+	if (ljust) while (width-- > 0) putc(' ');
   }
+  __builtin_va_end(args);
 }

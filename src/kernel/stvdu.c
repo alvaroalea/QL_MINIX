@@ -193,7 +193,7 @@ register c;			/* character to be output */
 /*
  * control character
  */
-PRIVATE vductrl(c)
+PRIVATE int vductrl(c)
 {
   register struct vduinfo *v = &vduinfo;
   register i;
@@ -243,7 +243,7 @@ PRIVATE vductrl(c)
 /*
  * execute ANSI escape sequence
  */
-PRIVATE vduansi(c)
+PRIVATE int vduansi(c)
 {
   register struct vduinfo *v = &vduinfo;
   register i;

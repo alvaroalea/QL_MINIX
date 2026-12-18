@@ -10,6 +10,7 @@
 #include <sys/dir.h>
 #include <unistd.h>
 #include <string.h>
+static int go_back();
 
 #define  DIRECT_SIZE  (sizeof (struct direct))
 

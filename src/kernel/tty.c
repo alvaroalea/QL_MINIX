@@ -50,6 +50,10 @@
 #include <sgtty.h>
 #include "proc.h"
 #include "tty.h"
+
+/* forward declarations (gcc is stricter than ACK about static after use) */
+FORWARD int chuck();
+FORWARD int rd_chars();
 #if (CHIP == INTEL)
 #include "ttymaps.h"
 #endif

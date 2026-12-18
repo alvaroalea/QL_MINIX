@@ -18,12 +18,21 @@
 
 typedef	char *va_list;
 
-#define __vasz(x)		((sizeof(x)+sizeof(int)-1) & ~(sizeof(int) -1))
+/* signed long: with 16-bit int gcc turns "p - (unsigned)n" into p + 65536 - n */
+#define __vasz(x)		((long)((sizeof(x)+sizeof(int)-1) & ~(sizeof(int) -1)))
 
 #define va_start(ap, parmN)	((ap) = (va_list)&parmN + __vasz(parmN))
+#ifdef __GNUC__
+/* gcc -mshort miscompiles the "(ap += n) - n" form (index 65536 instead of 0):
+ * fetch first, then advance. */
+#define va_arg(ap, type)      \
+  __extension__ ({ type __va_v = *(type *)(va_list)(ap); \
+		   (ap) = (void *)((va_list)(ap) + __vasz(type)); __va_v; })
+#else
 #define va_arg(ap, type)      \
   (*((type *)((va_list)((ap) = (void *)((va_list)(ap) + __vasz(type))) \
 						    - __vasz(type))))
+#endif
 #define va_end(ap)
 
 #endif /* _STDARG_H */

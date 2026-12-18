@@ -246,7 +246,7 @@ PRIVATE dev_t load_ram()
   init_data_clicks = data_org[INFO + 2];
 
   /* Print ATARI copyright message. */
-#if (MACHINE == ATARI)
+#if (MACHINE == ATARI || MACHINE == QL)
   printf("Booting MINIX 1.5.  Copyright 1991 Prentice-Hall, Inc.\n");
 #endif
 
@@ -301,7 +301,7 @@ got_root_dev:
   m1.m1_i2 = init_data_clicks;
   m1.m1_i3 = init_org + init_text_clicks + init_data_clicks + ram_clicks;
 
-#if (MACHINE == ATARI)
+#if (MACHINE == ATARI || MACHINE == QL)
   m1.m1_p1 = (char *) (int) init_org;	/* bug in Alcyon 4.14 C */
 #else
   m1.m1_p1 = (char *) init_org;		/* other compilers */

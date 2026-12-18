@@ -139,7 +139,7 @@
 #define SERVER_Q           1	/* ready servers are scheduled via queue 1 */
 #define USER_Q             2	/* ready users are scheduled via queue 2 */
 
-#if (MACHINE == ATARI)
+#if (MACHINE == ATARI || MACHINE == QL)
 #define SHADOW_Q           3	/* runnable, but shadowed processes */
 #define NQ                 4	/* # of scheduling queues */
 #else

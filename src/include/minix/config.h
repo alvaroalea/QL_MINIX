@@ -9,12 +9,13 @@
  *===========================================================================*/
 
 /* MACHINE must be set to one of the machine types list below. */
-#define MACHINE        ATARI	/* Must be one of the names listed below */
+#define MACHINE        QL	/* Must be one of the names listed below */
 #define IBM_PC             1	/* any  8088 or 80x86-based system */
 #define SUN_4             40	/* any SUN SPARC-based system */
 #define ATARI             60	/* ATARI ST (68000) */
 #define AMIGA             61	/* Commodore Amiga (68000) */
 #define MACINTOSH         62	/* Apple Macintosh (68000) */
+#define QL                63	/* Sinclair QL (68008), Gold Card, SGC */
 
 
 /* If ROBUST is set to 1, writes of i-node, directory, and indirect blocks
@@ -55,7 +56,7 @@
 #define SPARE_VIDEO_MEMORY 0	/* misc.c - use memory from any 2nd vid card */
 #define SPLIMITS           0	/* mpx*.x - set stack limits (never checked) */
 
-#if (MACHINE == ATARI)
+#if (MACHINE == ATARI) || (MACHINE == QL)
 /* this define says whether the keyboard generates VT100 or IBM_PC escapes */
 #define KEYBOARD	   VT100 /* either VT100 or IBM_PC */
 #define VT100		   100
@@ -69,7 +70,11 @@
 
 /* define the number of hard disk drives on your system */
 /* (assuming 2 drives/controller) */
+#if (MACHINE == QL)
+#define NR_DRIVES	   0	/* QL: no native winchester task (disk goes through QDOS) */
+#else
 #define NR_DRIVES	   1	/* typically 0 or 1 */
+#endif
 #endif
 
 
@@ -88,7 +93,7 @@
 #define CHIP           INTEL
 #endif
 
-#if (MACHINE == ATARI) | (MACHINE == AMIGA) | (MACHINE == MACINTOSH)
+#if (MACHINE == ATARI) | (MACHINE == AMIGA) | (MACHINE == MACINTOSH) | (MACHINE == QL)
 #define CHIP          M68000
 #endif
 
@@ -96,7 +101,7 @@
 #define CHIP           SPARC
 #endif
 
-#if MACHINE == ATARI
+#if (MACHINE == ATARI) || (MACHINE == QL)
 #define ASKDEV             1	/* ask for boot device */
 #define FASTLOAD           1	/* use multiple block transfers to init ram */
 #endif

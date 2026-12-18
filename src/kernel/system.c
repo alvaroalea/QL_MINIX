@@ -99,6 +99,10 @@
 PRIVATE message m;
 PRIVATE char sig_stuff[SIG_PUSH_BYTES];	/* used to send signals to processes */
 
+FORWARD int do_fresh();
+#if (MACHINE == QL)
+extern unsigned short ql_memtop_clicks;
+#endif
 FORWARD int do_abort();
 FORWARD int do_copy();
 FORWARD int do_exec();
@@ -646,7 +650,9 @@ register message *m_ptr;	/* pointer to request message */
 #endif
 	dst_phys = umap(proc_addr(dst_proc),dst_space,dst_vir,(vir_bytes)bytes);
 
-  if (src_phys == 0 || dst_phys == 0) return(EFAULT);
+  if (src_phys == 0 || dst_phys == 0) {
+	return(EFAULT);
+  }
   phys_copy(src_phys, dst_phys, bytes);
   return(OK);
 }
@@ -718,7 +724,7 @@ PUBLIC void inform()
 			panic("can't inform MM", NO_NUM);
 		rp->p_pending = 0;	/* the ball is now in MM's court */
 		rp->p_flags &= ~PENDING;/* remains inhibited by SIG_PENDING */
-#if (MACHINE == ATARI)
+#if (MACHINE == ATARI || MACHINE == QL)
 		/* SIGSTKFLT is not generated in the PC version. */
 		if (m.SIG_MAP == (1 << (SIGSTKFLT - 1))) {
 			if (rp->p_pendcount != 0 &&
@@ -851,7 +857,11 @@ register struct proc *rp;
  *				do_gboot				    *
  *==========================================================================*/
 PUBLIC struct bparam_s boot_parameters = {	/* overwritten if new boot */
+#if (MACHINE == QL)
+  DEV_FD0, DEV_FD0, 0, DSCANCODE, DPROCESSOR,	/* root = QDOS file (no RAM disk) */
+#else
   DROOTDEV, DRAMIMAGEDEV, DRAMSIZE, DSCANCODE, DPROCESSOR,
+#endif
 };
 
 PRIVATE int do_gboot(m_ptr)
@@ -916,7 +926,7 @@ register message *m_ptr;	/* pointer to request message */
   m_ptr->COUNT = 0;		/* no more */
 #endif /* (CHIP == INTEL) */
 
-#if (MACHINE == ATARI)
+#if (MACHINE == ATARI || MACHINE == QL)
   long i;
   static int beenhere = 0;
 
@@ -924,11 +934,15 @@ register message *m_ptr;	/* pointer to request message */
 	m_ptr->COUNT = 0;
   else {
 	/* The ST fills address 0x0436 with the memory size when starting. */
+#if (MACHINE == QL)
+	m_ptr->COUNT = ql_memtop_clicks;	/* memory is [0, top): QDOS area + Minix */
+#else
 	phys_copy((phys_bytes)0x0436, (phys_bytes)&i, (phys_bytes)sizeof(i));
 	m_ptr->COUNT =  i >> CLICK_SHIFT;
+#endif
 	beenhere++;
   }
-#endif /* (MACHINE == ATARI) */
+#endif /* (MACHINE == ATARI || MACHINE == QL) */
 
   m_ptr->POSITION = 0;
   return(OK);

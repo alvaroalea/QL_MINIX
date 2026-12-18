@@ -74,7 +74,7 @@ struct tchars {
 #define BSDELAY      0100000
 #define ALLDELAY     0177400
 
-#if MACHINE == ATARI
+#if (MACHINE == ATARI || MACHINE == QL)
 /* ST specific clock stuff */
 
 #define	 DCLOCK	('D'<<8)

@@ -27,6 +27,7 @@ FORWARD void pick_proc();
 FORWARD void ready();
 FORWARD void sched();
 FORWARD void unready();
+FORWARD void cp_mess();
 
 #if (CHIP == INTEL)
 #define CopyMess(s,sp,sm,dp,dm) \

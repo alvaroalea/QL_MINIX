@@ -103,7 +103,6 @@ void cim_at_wini();
 void cim_floppy();
 void cim_printer();
 void cim_xt_wini();
-void cp_mess();
 unsigned in_byte();
 void klib_1hook();
 void klib_2hook();
@@ -220,6 +219,7 @@ void none();
 void rupt();
 void trap();
 void checksp();
+void ql_exc();
 void aciaint();
 void fake_int();
 void timint();
@@ -228,7 +228,9 @@ void iob();
 void idle_task();
 
 /* proc.c */
+#if (CHIP != M68000)
 void cp_mess();
+#endif
 
 /* rs232.c */
 void siaint();

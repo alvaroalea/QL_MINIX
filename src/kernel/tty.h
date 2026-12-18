@@ -6,7 +6,11 @@
 #define OPERATOR        (-1)	/* handle CTRL-ALT-PFX sequences */
 #endif
 
+#if (MACHINE == QL)
+#define	NR_RS_LINES	   2	/* ser1 and ser2 */
+#else
 #define	NR_RS_LINES	   1	/* how many rs232 terminals can system handle*/
+#endif
 #define TTY_IN_BYTES    1000	/* input queue size */
 #define TTY_RAM_WORDS    320	/* ram buffer size */
 #define TTY_BUF_SIZE     256	/* unit for copying to/from queues */

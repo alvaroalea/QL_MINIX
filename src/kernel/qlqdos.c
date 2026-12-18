@@ -1,0 +1,147 @@
+/* qlqdos.c - thin wrappers over QDOS traps #2/#3 for the Minix tasks.
+ * All of them go through qdos() == TRAP #5 with d0=4. */
+#include "qlqdos.h"
+
+extern int qdos();
+
+static long call(trap, op, d1, d2, d3, a0, a1, r)
+int trap, op;
+long d1, d2, d3, a0, a1;
+struct qregs *r;
+{
+  int i;
+
+  for (i = 0; i < 8; i++) r->d[i] = 0;
+  for (i = 0; i < 6; i++) r->a[i] = 0;
+  r->d[0] = op;
+  r->d[1] = d1;
+  r->d[2] = d2;
+  r->d[3] = d3;
+  r->a[0] = a0;
+  r->a[1] = a1;
+  r->trap = trap;
+  qdos(r);
+  return r->d[0];
+}
+
+long qd_open(name, mode, chan)
+char *name;
+int mode;
+long *chan;
+{
+  char buf[2 + 48] __attribute__((aligned(4)));
+  struct qregs r;
+  int n;
+  long err;
+
+  for (n = 0; name[n] != 0 && n < 48; n++) buf[2 + n] = name[n];
+  buf[0] = 0;
+  buf[1] = n;
+  err = call(2, 1, -1L, 0L, (long)mode, (long)buf, 0L, &r);	/* IO.OPEN */
+  *chan = r.a[0];
+  return err;
+}
+
+long qd_close(chan)
+long chan;
+{
+  struct qregs r;
+  return call(2, 2, 0L, 0L, 0L, chan, 0L, &r);			/* IO.CLOSE */
+}
+
+long qd_fbyte(chan, timeout, byte)
+long chan;
+int timeout;
+int *byte;
+{
+  struct qregs r;
+  long err = call(3, 1, 0L, 0L, (long)timeout, chan, 0L, &r);	/* IO.FBYTE */
+
+  *byte = (int)(r.d[1] & 0xFF);
+  return err;
+}
+
+long qd_sbyte(chan, byte, timeout)
+long chan;
+int byte, timeout;
+{
+  struct qregs r;
+  return call(3, 5, (long)byte, 0L, (long)timeout, chan, 0L, &r); /* IO.SBYTE */
+}
+
+long qd_fstrg(chan, buf, n, timeout, got)
+long chan;
+char *buf;
+int n, timeout, *got;
+{
+  struct qregs r;
+  long err = call(3, 3, 0L, (long)n, (long)timeout, chan, (long)buf, &r);
+
+  *got = (int)(r.d[1] & 0xFFFF);				/* IO.FSTRG */
+  return err;
+}
+
+long qd_sstrg(chan, buf, n, timeout, sent)
+long chan;
+char *buf;
+int n, timeout, *sent;
+{
+  struct qregs r;
+  long err = call(3, 7, 0L, (long)n, (long)timeout, chan, (long)buf, &r);
+
+  *sent = (int)(r.d[1] & 0xFFFF);				/* IO.SSTRG */
+  return err;
+}
+
+long qd_posab(chan, pos)
+long chan, pos;
+{
+  struct qregs r;
+  return call(3, 0x42, pos, 0L, -1L, chan, 0L, &r);		/* FS.POSAB */
+}
+
+long qd_baud(rate)
+int rate;
+{
+  struct qregs r;
+  return call(1, 0x12, (long)rate, 0L, 0L, 0L, 0L, &r);		/* MT.BAUD */
+}
+
+long qd_cure(chan)
+long chan;
+{
+  struct qregs r;
+  return call(3, 0x0E, 0L, 0L, -1L, chan, 0L, &r);		/* SD.CURE */
+}
+
+long qd_susjb(job)
+long job;
+{
+  struct qregs r;
+  return call(1, 0x08, job, 0L, -1L, 0L, 0L, &r);		/* MT.SUSJB */
+}
+
+int qd_keyrow(row)
+int row;
+{
+  /* IPC command 9: KEYROW.  Returns the 8 key bits of matrix row ROW. */
+  static char blk[8] __attribute__((aligned(2))) = { 9, 1, 0, 0, 0, 0, 0, 2 };
+  struct qregs r;
+  int i;
+
+  for (i = 0; i < 8; i++) r.d[i] = 0;
+  for (i = 0; i < 6; i++) r.a[i] = 0;
+  blk[6] = row;
+  r.d[0] = 0x11;			/* MT.IPCOM */
+  r.a[3] = (long) blk;
+  r.trap = 1;
+  qdos(&r);
+  return (int)(r.d[1] & 0xFF);
+}
+
+long qd_rjob(job)
+long job;
+{
+  struct qregs r;
+  return call(1, 0x05, job, 0L, 0L, 0L, 0L, &r);		/* MT.RJOB */
+}
