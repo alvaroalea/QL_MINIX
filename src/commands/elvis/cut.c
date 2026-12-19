@@ -11,6 +11,8 @@
 /* This file contains function which manipulate the cut buffers. */
 
 #include "vi.h"
+
+static int cutfree();	/* forward declaration (GCC rejects an implicit non-static one) */
 extern char	*malloc();
 
 # define NANNONS	9	/* number of annonymous buffers */

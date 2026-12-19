@@ -1,0 +1,11 @@
+rz, sz, zmodem
+rz, sz - ZMODEM file receive / send
+
+  rz < /dev/tty1 > /dev/tty1
+  sz [-b] file ... < /dev/tty1 > /dev/tty1
+
+  The line must be set first, e.g.  stty 9600 < /dev/tty1 .
+  Files arrive in the current directory.  Both ends have to
+  run a ZMODEM program; the host side is usually lrzsz.
+  Use 9600 baud or less on a real QL (the QL polls the serial
+  queue once per clock tick).

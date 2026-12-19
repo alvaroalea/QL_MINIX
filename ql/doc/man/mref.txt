@@ -1,0 +1,17 @@
+mref
+mref - MINIX cross referencer
+
+  mref [-<n>] [-dlmtsx] [-p pagenr] file ...
+
+  Writes a numbered listing of the files to standard output,
+    the
+  global symbols (PUBLIC PRIVATE EXTERN #define SYMBOL) and
+  their definitions to symbol.out and the cross reference map
+  to xref.out (current directory).
+    -<n>  lines per page (default 50)   -d  no symbol table
+    -l    no listing                    -x  no cross reference
+    -m    cite multiple references on one line only once
+    -p n  first page number             -s  no numbering
+    -t    troff macros before each page      between
+      procedures
+  Needs sort(1) in /bin or /usr/bin.

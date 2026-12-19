@@ -1,0 +1,7 @@
+whereis
+whereis - find where a command is installed
+
+  whereis name
+
+  Lists the files called NAME (or NAME.*) in /bin /lib /etc
+  /usr/bin /usr/lib /usr/include /usr/include/sys.

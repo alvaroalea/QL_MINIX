@@ -289,7 +289,7 @@
  */
 
 #define MXMDEF		150	/* max no. of macro definitions */
-#define MACBUF		32000	/* macro definition buffer size */
+#define MACBUF		24000	/* macro definition buffer size */
 #define MXMLEN		250	/* max length of each macro definition */
 #define MNLEN		10	/* max length of macro name */
 #define MAXREGS		100	/* max number of registers (2-char) */

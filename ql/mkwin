@@ -1,6 +1,6 @@
 #!/bin/bash
 # Build a QXL.WIN hard disk image that boots Minix/QL from win1_.
-# /usr/bin gets every compiled command that is not in the root /bin (see rootcmds.sh).
+# /usr is built by mkusr.sh: /usr/bin = every compiled command that is not in the root /bin (see rootcmds.sh).
 # usage: ./mkwin TOTAL_MB ROOT_MB USR_MB [OUT.win]      e.g. ./mkwin 16 2 12
 #   win1_boot, win1_qlboot, win1_minix_img   system image + loader
 #   win1_minix_root   (/dev/fm0) root file system, ROOT_MB MiB
@@ -23,12 +23,7 @@ fi
 T=$(mktemp -d); trap 'rm -rf $T' EXIT
 ./mkroot.sh $((ROOT * 1024)) $T/minix_root >/dev/null
 if [ $USR -gt 0 ]; then
-	# /usr: rootfs/usr plus every compiled command that is not in the root /bin
-	. ./rootcmds.sh
-	rm -rf $T/usr; cp -r rootfs/usr $T/usr; mkdir -p $T/usr/bin
-	for f in build/bin/*; do n=$(basename $f)
-		case " $ROOTCMDS $NOTUSR " in *" $n "*) ;; *) cp $f $T/usr/bin/;; esac
-	done
+	./mkusr.sh $T/usr
 	python3 tools/mkminixfs.py $T/minix_usr $((USR * 1024)) $((USR * 256)) $T/usr >/dev/null
 fi
 # QLBOOT_ARGS (optional) goes to qlboot, e.g. QLBOOT_ARGS='root=fm1 fm1=win1_minix_root'

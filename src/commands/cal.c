@@ -286,7 +286,7 @@ int wday;
 	return(today);		/* Return the date		 */
 }
 
-static int Jan1(year)
+int Jan1(year)
 int year;
 /* Return day of the week for Jan 1 of the specified year. */
 {

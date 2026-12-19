@@ -1,0 +1,9 @@
+# /etc/termcap - Minix/QL console: 64 columns x 32 rows, ANSI subset (src/kernel/qlvdu.c)
+minix|ql|ansi|Minix console on the Sinclair QL:\
+	:co#64:li#32:am:bs:ms:\
+	:cm=\E[%i%d;%dH:cl=\E[H\E[J:cd=\E[J:ce=\E[K:ho=\E[H:\
+	:up=\E[A:do=^J:nd=\E[C:le=^H:nl=^J:cr=^M:\
+	:al=\E[L:dl=\E[M:ic=\E[@:dc=\E[P:\
+	:so=\E[7m:se=\E[m:us=\E[4m:ue=\E[m:\
+	:sr=\EM:sf=^J:\
+	:ku=\E[A:kd=\E[B:kr=\E[C:kl=\E[D:kh=\E[H:

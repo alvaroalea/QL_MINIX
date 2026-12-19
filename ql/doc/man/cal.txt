@@ -1,0 +1,9 @@
+cal
+cal - print a calendar                              (cal
+  [month] year)
+
+  cal 1996         the twelve months of 1996
+  cal 12 2026      December 2026
+
+  Uses the Gregorian calendar; September 1752 has the days
+  that were skipped in the British calendar change.

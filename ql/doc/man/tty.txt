@@ -1,0 +1,11 @@
+tty1, tty2, serial
+serial lines
+
+  /dev/tty1 = QDOS ser1,  /dev/tty2 = ser2 (the console is
+    tty0).
+  Opened by the kernel as ser<n>[o|e]ir; the speed and parity
+  come from stty / the sgtty ioctls (QDOS has one baud rate
+    for
+  both lines).  Input is polled at 50 Hz: about 1900 bytes per
+  second at most.  Use 9600 baud or less.
+    stty 9600 < /dev/tty1

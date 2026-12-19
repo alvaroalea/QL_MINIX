@@ -22,14 +22,14 @@
 #include <stdio.h>
 
 #define MAX_WIDTH       256	/* max line length */
-#define HEAP_LINES    10000	/* max length of the diff listing */
+#define HEAP_LINES     4000	/* max length of the diff listing */
 #define HEAP_BYTES    30000	/* total space for saved lines */
 #define HASH_SIZE        10	/* how much of a line is the hash key */
 #define TAB_WIDTH         8	/* how far apart are the tab stops */
 #define DEF_WIDTH        80	/* default width */
 
 int cdif_found = 0;		/* set to 1 if cdif entry found */
-char *index[HEAP_LINES];	/* pointers into the heap */
+char *lineindex[HEAP_LINES];	/* pointers into the heap */
 char heap[HEAP_BYTES];		/* the + and ! lines are saved here. */
 int lines_used;			/* number of index slots used */
 char *hp = heap;		/* pointer to end of the heap */
@@ -122,14 +122,14 @@ FILE *newf;
 	/* Hash the line and see if it is in the table. */
 	hit = -1;
 	h = hash(line);
-	while (index[h] != 0) {
-		if (strcmp(line, index[h] + 2) == 0) {
+	while (lineindex[h] != 0) {
+		if (strcmp(line, lineindex[h] + 2) == 0) {
 			hit = h;
 			break;
 		}
 		h = (h + 1) % HEAP_LINES;
 	}
-	c = (hit >= 0 ? *(index[h]) : ' ');
+	c = (hit >= 0 ? *(lineindex[h]) : ' ');
 	print_line(line, c);
   }
 }
@@ -189,8 +189,8 @@ char *line;
 
   /* Make the heap entry. */
   h = hash(line + 2);
-  while (index[h] != 0) h = (h + 1) % HEAP_LINES;
-  index[h] = hp;		/* index table points to the lines */
+  while (lineindex[h] != 0) h = (h + 1) % HEAP_LINES;
+  lineindex[h] = hp;		/* index table points to the lines */
   strcpy(hp, line);		/* first two chars also copied */
   lines_used++;			/* count # table slots used */
   hp += n + 3;			/* 0 byte counts also */

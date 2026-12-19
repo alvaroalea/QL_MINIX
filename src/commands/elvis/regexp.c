@@ -30,6 +30,7 @@
  */
 
 #include <ctype.h>
+#include <string.h>
 #include "vi.h"
 #include "regexp.h"
 #define NULL (char *)0

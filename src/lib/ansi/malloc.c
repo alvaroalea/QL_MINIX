@@ -25,7 +25,7 @@ PRIVATE _PROTOTYPE( void assert_failed, (void));
 #define BRKSIZE		1024
 #define	PTRSIZE		sizeof(char *)
 #define Align(x,a)	(((x) + (a - 1)) & ~(ptrint)(a - 1))
-#define NextSlot(p)	(* (char **) ((p) - PTRSIZE))
+#define NextSlot(p)	(* (char **) ((long) (p) - (long) PTRSIZE))	/* integer arithmetic: GCC -mshort turns p - n into p + 65536 - n */
 #define NextFree(p)	(* (char **) (p))
 
 /* A short explanation of the data structure and algorithms.

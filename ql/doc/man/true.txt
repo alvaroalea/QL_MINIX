@@ -1,0 +1,4 @@
+true
+true - do nothing, successfully
+
+  true       (exit status 0)

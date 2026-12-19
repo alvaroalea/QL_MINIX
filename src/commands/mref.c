@@ -54,7 +54,7 @@
 #define DEF_LEN        50	/* default # lines/page */
 #define SYM_SIZE       13	/* symbols are truncated to this size */
 #define HDR_SIZE        5	/* number of lines in the default header */
-#define NSYMS        2000	/* size of the symbol table */
+#define NSYMS        1800	/* size of the symbol table */
 #define NTOKENS       100	/* maximum number of tokens per line */
 #define MAX_VALUES    100	/* maximum times a name can be declared */
 #define MAX_PER_LINE    9	/* number of cross refs to print per line */

@@ -1,0 +1,12 @@
+fixbin
+fixbin - install new binaries
+
+  fixbin src_dir dst_dir
+
+  Copies the commands of SRC_DIR to DST_DIR, makes them
+    owned by
+  bin, sets the setuid ones (at df login mv passwd recover su)
+  and recreates the links (chip, uncompress, zcat, ex, vi).
+  Must be run by the super-user.  On Minix/QL the sizes are
+    fixed
+  when the programs are linked, so there is no chmem step.

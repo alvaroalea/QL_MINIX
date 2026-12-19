@@ -1,0 +1,10 @@
+whatsnew
+whatsnew - mark the changes of a patched file
+
+  whatsnew [-<width>] file file.cdif
+
+  Copies FILE to standard output marking the lines that the
+  context diff FILE.CDIF (made by cdiff) says were added (+)
+    or
+  changed (!) at the end of the line.  Tabs become spaces and
+  lines are padded to WIDTH columns (default 80).

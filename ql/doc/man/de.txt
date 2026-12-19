@@ -1,0 +1,21 @@
+de
+de - disk editor for Minix file systems
+
+  de [-w] /dev/fmN     look at (and with -w change) a device
+
+  Full-screen editor for a Minix V1 file system on a block
+  device: super block, bit maps, i-nodes, directories, raw
+  blocks as words, bytes or ASCII.  Read only unless -w.
+
+  Keys (press h for the full list)
+    f b      next / previous block      g N   go to block N
+    i N      go to i-node N             v w|b|m  word, block,
+    u d l r  move the cursor              or bit map view
+    s        store a word               / n   search, next
+    h        help                       q     quit
+
+  Use it on a device that is NOT mounted (umount first), e.g.
+  an image mapped with fmap on /dev/fm2.  Writing to a mounted
+  device, or to the root, can destroy the file system.
+  de -r (recover a deleted file) needs kernel changes that
+  this port does not have.

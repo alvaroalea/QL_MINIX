@@ -1,0 +1,7 @@
+svclog
+svclog - show the SVC log lines of a source file
+
+  svclog name
+
+  Prints the lines starting with "#***SVC" of NAME,S (or of
+  SVC/NAME,S).

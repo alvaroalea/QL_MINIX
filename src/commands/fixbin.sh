@@ -60,80 +60,13 @@ chmod 4755 $dst/recover
 chmod 4755 $dst/su
 
 #Increase default stack size from 8K to more for selected programs
-chmem =50000 $dst/ar
-chmem =10000 $dst/cgrep
-chmem =16000 $dst/cp
-chmem =55000 $dst/cdiff
-chmem =64000 $dst/compress
-chmem =64000 $dst/cpdir
-chmem =64000 $dst/cron
-chmem =30000 $dst/de
-chmem =40000 $dst/dd
-chmem =32000 $dst/du
-chmem =55000 $dst/diff
-chmem =60000 $dst/ed
-chmem =50000 $dst/file
-chmem =50000 $dst/find
-chmem =60000 $dst/fix
-chmem =60000 $dst/fsck
-chmem =60000 $dst/indent
-chmem =10000 $dst/last
-chmem =20000 $dst/make
-chmem =10000 $dst/man
-chmem =64000 $dst/mined
-chmem =40000 $dst/mkfs
-chmem =40000 $dst/mkproto
-chmem =15000 $dst/mref
-chmem =16000 $dst/nm
-chmem =65000 $dst/nroff
-chmem =25000 $dst/patch
-chmem =32000 $dst/pr
-chmem =60000 $dst/ps
-chmem =50000 $dst/readfs
-chmem =16000 $dst/roff
-chmem =60000 $dst/sed
-chmem =20000 $dst/sh
-chmem =60000 $dst/sort
-chmem =16000 $dst/strip
-chmem =16000 $dst/strings
-chmem =60000 $dst/tar
-chmem =60000 $dst/treecmp
+#(Minix/QL: the stack+heap size of every command is chosen when it is linked,
+# see ql/build_cmds.sh, so there is nothing to chmem here)
 
 # remove old linked files and make new ones
 rm -rf chip uncompress zcat ex vi
 ln machine chip
 ln compress uncompress
 ln compress zcat
-ln elvis ex
-ln elvis vi
-
-if chip INTEL
-then
-   chown root $dst/readclock
-   chmod 4755 $dst/readclock
-
-   chmem =16000 $dst/ast
-   chmem =60000 $dst/asld
-   chmem =32000 $dst/dosread
-   chmem =64000 $dst/libpack
-   chmem =64000 $dst/libupack
-   chmem =60000 $dst/lorder
-   chmem =60000 $dst/tsort
-
-   rm -rf doswrite dosdir
-   ln dosread doswrite
-   ln dosread dosdir
-fi
-
-if chip M68000
-then
-   chmem =20000 $dst/anm
-   chmem =20000 $dst/cc
-#  chmem =20000 $dst/cv usr/lib !!!
-   chmem =25000 $dst/tos
-
-   rm -rf tosdir tosread toswrite 
-   ln tos tosdir
-   ln tos tosread
-   ln tos toswrite
-fi
+test -f elvis && ln elvis ex
+test -f elvis && ln elvis vi

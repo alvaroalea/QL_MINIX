@@ -1324,7 +1324,7 @@ LINE *match_line;
 #define HIGH_BYTE	0xFF00
 
 /* Previous is the contents of the previous address (ptr) points to */
-#define previous(ptr)		(*((ptr) - 1))
+#define previous(ptr)		(*(__typeof__(ptr)) ((long) (ptr) - (long) sizeof(*(ptr))))	/* long arithmetic: GCC -mshort folds ptr - 1 into ptr + 65535 */
 
 /* Buffer to store outcome of compilation */
 int exp_buffer[BLOCK_SIZE];

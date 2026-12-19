@@ -1,0 +1,18 @@
+make
+make - maintain programs
+
+  make [-adeikmnpqrst] [-f file] [macro=value] [target ...]
+
+    -a  guess undefined macros (*, <)   -d  debugging output
+    -e  environment macros win          -f file  makefile name
+    -i  ignore exit status of commands  -k  go on after errors
+    -n  only print the commands         -p  print macros,
+      targets
+    -q  question up-to-dateness         -r  no built-in rules
+    -s  silent                          -t  touch, do not make
+  Default makefile: makefile or Makefile; options are also
+    read
+  from the MAKEFLAGS variable.  Command lines start with a
+    TAB.
+  The system has no C compiler: make is meant for scripts and
+  documents.

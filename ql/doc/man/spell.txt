@@ -1,0 +1,9 @@
+spell
+spell - report words that are not in the dictionary
+
+  spell file
+
+  Runs:  prep file | sort -u | comm -23 - /usr/lib/dictionary
+  The dictionary holds lower-case words of up to 8 letters
+  (see ql/mkdict.sh); longer words are reported as misspelled.
+  It takes a while: comm reads the dictionary (260 KB).

@@ -363,6 +363,7 @@ int c, alt;
 	case 0xCA: kbdput(0x7f, CONSOLE); return;	/* CTRL-right: DEL */
   }
   if (c >= 0x80) return;	/* other special keys: ignore */
+  if (c == '\n') c = '\r';	/* ENTER sends CR like the ST keyboard; CRMOD maps it to NL */
   kbdput(c, CONSOLE);
 }
 
@@ -463,10 +464,14 @@ PRIVATE void rs_poll()
 
 	/* input */
 	for (n = 0; n < 64; n++) {
+		/* driver buffer full: leave the rest in QDOS' own input queue
+		 * (do not read and drop bytes; the TTY task drains the buffer) */
+		if (tty_buf_count(tty_driver_buf) >= tty_buf_max(tty_driver_buf)) break;
+		if (tty_struct[i + NR_CONS].tty_incount + tty_buf_count(tty_driver_buf)
+							>= TTY_IN_BYTES - 8) break;
 		if (qd_fbyte(rs->rs_chan, 0, &c) != 0) break;
 		s = lock();
-		if (tty_buf_count(tty_driver_buf) < tty_buf_max(tty_driver_buf))
-			kbdput(c & 0xFF, i + NR_CONS);
+		kbdput(c & 0xFF, i + NR_CONS);
 		restore(s);
 	}
 	/* output */

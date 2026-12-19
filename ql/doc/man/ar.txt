@@ -1,0 +1,12 @@
+ar
+ar - archiver
+
+  ar [adprtvxlc] archive [file] ...
+
+    r  replace (add when not in the archive)   a  append
+    d  delete        t  list contents          p  print files
+    x  extract       v  verbose
+    l  temporary files in the current directory instead of
+      /tmp
+    c  no "creating" message
+  Works with any kind of file.

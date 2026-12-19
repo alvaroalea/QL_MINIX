@@ -1,0 +1,15 @@
+mined
+mined - screen editor
+
+  mined [file]
+
+  Arrow keys, Home, End, PgUp, PgDn move the cursor.
+    CTRL-A / CTRL-Z  start / end of line    CTRL-F/CTRL-B
+      word
+    CTRL-W  write the file           CTRL-X  exit (asks if
+      changed)
+    CTRL-V  visit another file       CTRL-G  insert a file
+    CTRL-]  go to a line             CTRL-S  run a shell
+    CTRL-E  redraw the screen        numeric + / -  search
+    CTRL-K / CTRL-C / CTRL-Y  delete / save / insert the text
+        between the mark (CTRL-@) and the cursor

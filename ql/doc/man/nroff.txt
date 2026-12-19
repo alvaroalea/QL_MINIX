@@ -1,0 +1,14 @@
+nroff
+nroff - text formatter
+
+  nroff [options] file ...
+
+    -a  no font changes    -b  backspace   -l  output to
+      printer
+    -d  debug (nroff.dbg)  -v  version     +n -n  page range
+    -   read standard input
+  The last paragraph is only printed after a break, end the
+  text with ".br".  Macro packages are searched in
+    /usr/lib/tmac
+  (or $TMACDIR).  Bold and italic use the so/se capabilities
+  of the termcap entry.

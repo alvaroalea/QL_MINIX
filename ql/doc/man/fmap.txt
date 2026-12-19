@@ -1,0 +1,11 @@
+fmap, qlctl
+fmap - map block devices to QDOS files
+
+  fmap                list the maps
+  fmap N FILE         /dev/fmN = QDOS file FILE (win1_x,
+    flp1_y)
+  fmap -d N           remove the map (not if mounted)
+  fmap -q N           is /dev/fmN mapped?  (exit status)
+
+  /dev/fm0 is the root file system, /dev/fm1 is /usr.  Mount
+  other images with  mount /dev/fm2 /mnt .

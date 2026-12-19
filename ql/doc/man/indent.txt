@@ -1,0 +1,11 @@
+indent
+indent - format C source
+
+  indent file [outfile] [options]
+
+  Without OUTFILE the file is rewritten in place.
+  Options (a few):  -bl / -br  braces on the next / same line,
+  -bad  blank line after declarations, -badp  after procedure
+  headings (-nbad, -nbadp turn them off), -i<n> indent width,
+  -l<n> line length.  The defaults can be put in a profile
+  file (.indent.pro).  The names are listed in indent/args.c.

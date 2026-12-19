@@ -1,0 +1,20 @@
+intro, minix-ql
+MINIX/QL - quick guide
+
+  Minix 1.5 running on the Sinclair QL (68008/Gold Card/SGC).
+  The console is 64 columns x 32 rows (ANSI subset,
+    TERM=minix).
+
+  Disks:  /dev/fm0..fm15  block devices mapped to QDOS files
+          (fmap N FILE).  fm0 = root, fm1 = /usr.
+  Serial: /dev/tty1 = ser1, /dev/tty2 = ser2 (stty speeds).
+  Files:  /bin       essential commands (root file system)
+          /usr/bin   the rest of the commands
+          /usr/lib   dictionary (spell), data files
+          /usr/man  these manual pages (man 1 intro)
+          /usr/tmp   temporary files of the editors
+
+  man NAME shows a page; "man" alone lists them (cursor keys,
+  Return to choose).  The first run builds the index.
+
+  See also: fmap, tty, serial, make, elvis, mined.

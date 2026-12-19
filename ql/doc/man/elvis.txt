@@ -1,0 +1,13 @@
+elvis, vi, ex, view, input
+elvis - clone of the vi/ex editor
+
+  elvis [-r] [-R] [-t tag] [-c cmd] [file ...]
+
+  Starts in vi mode (ex mode when called as ex).  Temporary
+  files are kept in /usr/tmp (option "directory").
+    Companions:
+  ctags (make a tags file), ref (show a function) and
+    virecover
+  (recover an edited file).
+    :q quit   :wq save and quit   :q! quit anyway   i insert
+    ESC leave insert mode   /text search   dd delete line

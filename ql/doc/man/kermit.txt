@@ -1,0 +1,13 @@
+kermit
+kermit - file transfer program (C-Kermit)
+
+  kermit [-l line] [-b baud] [-s files] [-r] [-c] ...
+
+  On the QL the serial lines are /dev/tty1 (ser1) and
+    /dev/tty2
+  (ser2):   kermit -l /dev/tty1 -b 9600 -c    (connect)
+  Inside:  set line /dev/tty1 / set speed 9600 / connect
+  send file / receive / quit.   Escape: CTRL-\ then c, ? for
+    help.
+  QDOS has one baud rate setting per line, set with MT.BAUD
+  by the kernel when you give the speed.

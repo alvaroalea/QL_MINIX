@@ -1,0 +1,13 @@
+patch
+patch - apply a diff to a file
+
+  patch [options] [origfile [patchfile]]
+
+  Understands normal, context and unified diffs.
+    -R  reverse patch      -p<n>  strip n leading path parts
+    -b  make a .orig       -N  ignore patches already applied
+    -o file  output file   -d dir  change directory first
+    -s  silent   -f  force   -l  loose white space   -v
+      version
+    -c, -e, -n  expect a context diff, ed script, normal diff
+  Example:  diff o n > d ; patch o d

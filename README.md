@@ -3,11 +3,16 @@
 Base: Minix-ST 1.5 (`src/`), 68000, no MMU. Target: QL (68008), Gold Card,
 Super Gold Card (68020), sQLux. 640 KB – 4 MB RAM.
 
+**Precompiled images:** the Releases section of this repository provides two
+ready-to-use images: a 720 KB floppy disk image with a limited version of the
+system, and a 16 MB QXL.WIN image with a more complete distribution.
+
 
 ## Building and running
 
 ```
 ql/build.sh                 # kernel + image + ql/disk_minix/
+ql/build_usr.sh             # every command (single files, sh, scripts, make, elvis, kermit...) -> ql/build/bin
 sqlux -f ql/minix.ini       # boots from flp1 = ql/disk_minix (EXEC flp1_qlboot)
 ql/mkdisk.sh                # pack disk_minix/ into build/minix_720.img (720 KB QDOS floppy)
 ql/mkwin TOTAL ROOT USR     # QXL.WIN hard-disk image build/minix.win (sizes in MiB)
@@ -74,15 +79,35 @@ fmap -q N             exit 0 if /dev/fmN is mapped, 1 if not (used by /etc/rc)
 `N` may be `N`, `fmN` or `/dev/fmN`. Example: `fmap 2 win1_data` then
 `mount /dev/fm2 /mnt`.
 
+## Serial ports
+
+`/dev/tty1` = QDOS `ser1`, `/dev/tty2` = `ser2` (speed and parity with `stty`,
+one baud rate for both lines). `kermit` and ZMODEM (`rz`/`sz`) work on them;
+see [ql/doc/SERIAL.md](ql/doc/SERIAL.md) for the limits and the evaluation of
+direct access with a Hermes.
+
+## What is in `/usr` (WIN image)
+
+`/usr/bin` all the other commands (`make`, `ar`, `m4`, `patch`, `nroff`,
+`indent`, `bawk`, `ic`, `mined`, `elvis`/`vi`, `kermit`, `rz`, `sz`, `cal`, `mref`,
+`whatsnew`, `spell`, `whereis`...), `/usr/lib/dictionary` (for `spell`),
+`/usr/man/man1` (read it with `man NAME`; `man intro` is a quick guide),
+`/usr/tmp` (used by `elvis`), `/usr/adm`. `/etc/termcap` describes the 64x32
+console (`TERM=minix`). `mdb` is not ported (`de` is):
+[ql/doc/DE_MDB.md](ql/doc/DE_MDB.md).
+
 ## Image tools
 
 | Tool | Purpose |
 |---|---|
 | `ql/mkroot.sh [BLOCKS [out]]` | build a root Minix FS from `ql/rootfs` (`nodes.txt` lists the device nodes) |
 | `ql/tools/mkminixfs.py` | create a Minix V1 file system from a directory (max 64 MiB) |
-| `ql/mkdisk.sh` | 720 KB QDOS floppy image `build/minix_720.img` |
+| `ql/mkdisk.sh` | 720 KB QDOS floppy image `build/minix_720.img` (root of `FLOPPYBLOCKS` blocks, commands in `FLOPPYCMDS`, see `rootcmds.sh`) |
 | `ql/mkwin T R U` | QXL.WIN of T MiB with root R and `/usr` U (needs R+U+1 <= T) |
-| `ql/tools/type.py` | types text into the emulator for tests |
+| `ql/mkusr.sh DEST` | build the contents of `/usr` (used by `mkwin`): commands, dictionary, man pages |
+| `ql/mkman.py DEST` | pack `ql/doc/man/*.txt` into the archive read by `man` |
+| `ql/tools/type.py`, `ql/tools/runcmds.py` | type text into the emulator and print the console (tests; `runcmds.py` can also connect `ser1` to a host pty) |
+| `ql/tools/chk65536.sh file.c` | find GCC `-mshort` pointer miscompiles in a source file |
 
 Disk images use the `.img` extension.
 

@@ -1,0 +1,11 @@
+ic
+ic - integer calculator
+
+  ic [expression ...]
+
+  Full screen calculator by Terrence W. Holm: a stack of
+    values
+  shown in the input/output bases (Input base = 10  Output
+  base = 10 on the top line), driven by single key commands
+  and reverse polish operators.  Uses the cursor addressing of
+  the termcap entry of $TERM.  q quits.

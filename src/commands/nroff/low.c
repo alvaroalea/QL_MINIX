@@ -284,9 +284,9 @@ register char  *p1;
 		++i;
 	}
 
-	c = *(p1 - 1);
+	c = *(char *) ((long) p1 - 1L);
 	if (c == '"')
-		c = *(p1 - 2);
+		c = *(char *) ((long) p1 - 2L);
 	if (c == '?' || c == '!')
 	{
 		*p1++ = ' ';

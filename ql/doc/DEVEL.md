@@ -182,6 +182,44 @@ Gotchas found on the way (all fixed; keep in mind for new code):
   -mstrict-align.
 
 Not done yet / ideas: 68020 (Super Gold Card) exception frames are untested on
-real hardware; BASIC (job 0) still sees keystrokes; cal, mref, whatsnew and sed
-do not compile with gcc; qdos host-side tools; unmodified password handling
+real hardware; BASIC (job 0) still sees keystrokes; qdos host-side tools; unmodified password handling
 (`root` has no password in `rootfs/etc/passwd`).
+
+## Porting more commands (2026-12-19)
+
+Scripts: `build_usr.sh` builds all of `/usr/bin` (single files, `sh`, the scripts,
+the multi-file programs); `mkusr.sh` fills `/usr`; `mkwin` calls it. `mkdisk.sh` builds the
+floppy with `FLOPPYCMDS`/`FLOPPYBLOCKS` from `rootcmds.sh`. Test harness: `tools/runcmds.py`
+(boots a WIN image in a private sQLux, logs in, runs commands, prints the console;
+`SERPTY=1` connects `ser1` to a host pty, see `SERIAL.md`).
+
+GCC -mshort pitfalls found while porting (check every new source):
+- `sizetype` is 16 bits and zero-extended: `p - n`, `p[-1]`, `*--p` can be compiled as
+  `p + 65536 - n`. `-fno-tree-forwprop` removes most cases; `tools/chk65536.sh file.c` lists
+  the remaining suspicious immediates (65530..65549) with their source line. Fix by integer
+  arithmetic: `*(char *)((long)p - 1L)`. libc's `malloc.c` had it (see `TODO.md`).
+- An object (array/struct) larger than 32767 bytes does not compile ("exceeds maximum object
+  size"): `mref` NSYMS, `whatsnew` HEAP_LINES, `nroff` MACBUF were reduced.
+- Names that clash with libc functions silently link to the program's variable:
+  `whatsnew` had `char *index[]` (renamed `lineindex`), `cal` had a static function used before
+  its definition.
+- Per-program stack+heap room (what `chmem =N` did on the 8086) is `-s BYTES` of
+  `tools/mkexe.py`; see the tables in `build_cmds.sh` and `build_dir.sh`. A program that runs
+  out gets NULL from `malloc`/`sbrk` and may crash far from the cause.
+- Forking a big program and then exec'ing another big one can fail with "not found" when memory
+  is fragmented (289 KB free after boot): keep the stack sizes moderate.
+- Serial input: `rs_poll()` must not read from QDOS when the TTY buffers are nearly full
+  (bytes read and not queued are lost).
+
+### `de` port notes (2026-12-19)
+
+- `build_dir.sh de`; stack 0xA000 (its state record is 17.6 KB and lives on the stack).
+- GCC `-mshort` gives `struct tchars` (6 chars) alignment 1, puts `saved_chars` at an odd
+  address and copies it with a 32-bit move: address error (SIGBUS) at `Set_Term`. Fixed
+  without touching the source: `ql/de_align.h` (`-include`) forces `aligned(2)`.
+  Look for this class (odd `movel` of a char-only struct) if another program dies in
+  start-up code with `sig=10`.
+- The QL keyboard sent ENTER as `\n`; raw-mode programs (CRMOD off) such as `de` wait for
+  `\r`. `kbd_key()` in `qlio.c` now sends `\r` (as the ST keyboard did); in cooked mode
+  CRMOD turns it back into `\n`.
+- Manual pages are installed in `/usr/man` (the original `man.c` path), not `/usr/share/man`.

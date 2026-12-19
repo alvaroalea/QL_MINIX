@@ -1,0 +1,11 @@
+m4
+m4 - macro processor
+
+  m4 [-Dname[=value]] [-Uname] [file ...]
+
+  Reads standard input when there is no file.
+    -D  define a macro     -U  undefine a macro
+  Built-ins include define, undefine, ifdef, ifelse, include,
+  incr, decr, eval, len, index, substr, translit, divert,
+  undivert, dnl, changequote (see src/commands/m4/*.m4).
+    echo "define(x,hello)x" | m4        prints  hello

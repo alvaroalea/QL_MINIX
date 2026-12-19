@@ -1,0 +1,14 @@
+bawk
+bawk - a small pattern scanning language
+
+  bawk 'program' [file ...]
+  bawk -f progfile [file ...]
+
+  A program is a list of  pattern { actions }  rules with
+    C-like
+  statements (char, int, if, else, while, break) and the
+  functions print, printf, getline, strlen, strcpy, strcmp,
+  toupper, tolower, match, nextfile.  $0 is the line, $1 $2
+    ...
+  its fields.  Quote the program with single quotes.
+    bawk '/hello/ { print($2); }' file

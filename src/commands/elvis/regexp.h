@@ -8,9 +8,7 @@
 #define void int
 #endif
 #define CHARBITS 0377
-#ifndef M_SYSV
-# define strchr index
-#endif
+/* Minix/QL: string.h provides strchr(), so no #define strchr index */
 #define NSUBEXP  10
 typedef struct regexp {
 	char *startp[NSUBEXP];

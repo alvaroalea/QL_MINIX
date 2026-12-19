@@ -115,6 +115,18 @@ sQLux** (Minerva 1.98 and the JS ROM); nothing has been tested on a real QL yet.
   bitmap bug (already fixed). **Confirm in their emulator** with a fresh WIN.
 - `ls -l /etc` was not displayed properly in the test output; check it.
 
+- **Fixed 2026-12-19: `free()` in libc was broken.** `NextSlot(p)` = `*(p - PTRSIZE)` was
+  compiled by GCC `-mshort` as `p + 65532` (pointer minus a 16-bit `size_t` becomes a
+  zero-extended offset), so every `free()` followed by `malloc()` aborted with "assert failed in
+  lib/malloc.c" (found with `mref`, which closes and reopens files). The macro now uses
+  `(long)` arithmetic. Everything linking libc was rebuilt.
+- GCC `-mshort`: the same fold in other forms (`p[-1]`, `*(p - 1)`, `*--p`) is avoided in the new
+  multi-file programs with `-fno-tree-forwprop` (`build_dir.sh`) plus manual fixes in `mined2.c`
+  (`previous()` macro) and `nroff/low.c`. `ed` (in the root `/bin`) had one such site
+  (`*(src - 2)` in the `[a-z]` range code): it is now built with `-fno-tree-forwprop`.
+- `cdiff` was crashing (SIGILL) because it ran out of stack/heap with the default 12 KB; fixed with
+  the stack table in `build_cmds.sh`. Other 8086-era programs may need the same.
+
 ## Memory and RAM disk
 
 - RAM disk: `bp_ramsize` is 0 today. Allow choosing the size from `qlboot`
@@ -128,27 +140,57 @@ sQLux** (Minerva 1.98 and the JS ROM); nothing has been tested on a real QL yet.
 
 ## Images and formats
 
-- `minix_720.img`: root of 450 blocks without `sed` (`FLOPPYCMDS` in `rootcmds.sh`); the 520-block root does not fit. The WIN image puts every command not in the root `/bin` into `/usr/bin` (94 files).
-  Shrink the root or drop commands if space is needed.
-- The WIN `/usr` is empty; decide what goes in it (binaries, `/usr/include`).
-- The user's example `./mkwin 8 2 12` does not fit (2+12 > 8); the script
-  rejects it.
-- Image naming: floppy disks are `.img`; WIN files are written as `.win` (the
-  user's choice in the conversation). Confirm whether they should be `.img` too.
-- Old disks (with `/dev/fd0` and `/dev/fd1`) must be regenerated: the root is
-  now `/dev/fm0`.
+- `minix_720.img`: root of 480 blocks (`FLOPPYBLOCKS` in `rootcmds.sh`) with `FLOPPYCMDS` = `ROOTCMDS`
+  (now with `sed`) + `cal mref whatsnew`; 27 sectors of the disk are left free. It has no `/usr`.
+  The WIN image puts every command not in the root `/bin` into `/usr/bin` (about 150 files), plus
+  `/usr/lib/dictionary`, `/usr/man/man1`, `/usr/tmp`, `/usr/adm` (`mkusr.sh`).
+- Image naming: floppy disks raw images are`.img` and they are created with `qltools`; hard disk partitions images are QXL format written as `.win` with `qxltool` 
+
+## Programs for `/usr`: status (2026-12-19)
+
+Built by `ql/build_usr.sh` (single files with `build_cmds.sh`, the shell, the
+scripts with `build_scripts.sh`, the multi-file programs with `build_dir.sh`),
+installed by `ql/mkusr.sh` into `/usr` of the WIN image. All tested in sQLux
+only. Run `ql/tools/chk65536.sh file.c` on new sources (see DEVEL.md,
+"GCC -mshort").
+
+Done and tested:
+- `cal`, `mref`, `whatsnew` (also in the 720 KB floppy: root of 480 blocks, with
+  `sed`).
+- Scripts: `true`, `whereis`, `spell` (needs `/usr/lib/dictionary`, made by
+  `mkdict.sh`, words of up to 8 letters, 260 KB), `svclog`, `fixbin` (reduced
+  for the QL: no chmem, no Atari/PC parts).
+- `make`, `ar`, `m4`, `patch`, `nroff`, `indent`, `bawk`, `ic`, `mined`, `elvis`
+  (with `ctags`, `ref`, `virecover`), `kermit` (`connect` on `/dev/tty1` works against a host echo),
+  `rz`/`sz` (ZMODEM both ways tested against lrzsz; see SERIAL.md).
+- `/etc/termcap` (entry `minix`/`ql`, 64x32) so `elvis`, `mined`, `ic`, `man`
+  and `nroff` can use the screen.
+- `man` reads `/usr/man/man1` (the original path); pages are the
+  text files `ql/doc/man/*.txt`, packed by `ql/mkman.py`.
+
+Known problems / to do:
+- `nroff`: the last paragraph is only printed after a break (end the text with
+  `.br`); no macro package (`/usr/lib/tmac/tmac.an` is not in the sources), so
+  `-man` does not work.
+- `spell` takes a long time (comm reads the whole dictionary; the QL file
+  access is slow). A smaller or faster dictionary would help.
+- `kermit`: file transfer (`send`/`receive`) not tested (no kermit on the host, only
+  `connect`); the lock directory `/usr/spool/uucp` is created by `mkusr.sh`.
+- Serial on real hardware (and at 19200 baud) is untested; the sQLux pty is unthrottled.
+- Stack+heap room of every command is a table in `build_cmds.sh` /
+  `build_dir.sh` (what `fixbin` did with `chmem`): measure and tune. Low-memory
+  machines (640 KB) may not be able to run two big programs at once
+  (`cdiff` + `diff` failed with 55 KB each).
+- `de`: ported (2026-12-19), works on `/dev/fmX`; built with `de_align.h` (struct tchars alignment, see DEVEL.md). `de -r` untested/limited. `mdb`: not ported yet, see `DE_MDB.md`.
+- `atari/`, `stclock/`, `stterm/`: Atari ST specific, still undecided (drop them).
+- `/usr/include`, `/usr/lib/libc.a` and `/usr/src`: not installed (there is no
+  compiler on the system yet).
+- Only the commands built before the 2026-12-19 `malloc` fix were run with the old
+  `free()`; everything was rebuilt, but a full regression run of every command
+  has not been done.
 
 ## Documentation and repository
 
-- **Nothing is committed.** Uncommitted changes: `ql/boot/qlboot.c`,
-  `ql/build_cmds.sh`, `ql/mkroot.sh`, `ql/mkdisk.sh`, `ql/mkwin`,
-  `ql/minixwin.ini`, `ql/rootfs/etc/rc`, `ql/rootfs/nodes.txt`,
-  `ql/tools/mkimage.py`, `ql/tools/mkminixfs.py`, `ql/tools/type.py`,
-  `src/commands/mount.c`, `src/commands/fmap.c`, `src/fs/*`,
-  `src/include/minix/{boot.h,config.h}`, `src/kernel/{qlio.c,system.c}`,
-  `src/mm/main.c`, `ql/doc/TODO.md`, `ql/doc/DEVEL.md`, `README.md`.
-- `QL-PORT.md` was renamed to `README.md`; the development notes moved to
-  `ql/doc/DEVEL.md`.
 - `README.md` now documents the devices, `qlboot` options, `fmap`, `mkdisk.sh`
   and `mkwin`. The findings (big-endian bitmaps, 32 KB per-object limit, the
   `-O2` problem in `df`) still have to be added to `ql/doc/DEVEL.md`.
