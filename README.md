@@ -79,6 +79,20 @@ fmap -q N             exit 0 if /dev/fmN is mapped, 1 if not (used by /etc/rc)
 `N` may be `N`, `fmN` or `/dev/fmN`. Example: `fmap 2 win1_data` then
 `mount /dev/fm2 /mnt`.
 
+## Console size (`cols`)
+
+The console has two sizes, chosen at run time:
+
+```
+cols 64      64x32, 8x8 font (default, faster)
+cols 85      85x32, 6x8 font (more text, about 1.5x slower to draw)
+```
+`cols` just sends `ESC [ ? 3 l` (64) or `ESC [ ? 3 h` (85) to the console, so
+it can also be done with `echo` from a script. Programs that read
+`/etc/termcap` need to match: `TERM=minix` for 64 columns, `TERM=minix85` for
+85. The games that want 80x24 (hack, atc...) are best played with `cols 85`
+and `TERM=minix85`.
+
 ## Serial ports
 
 `/dev/tty1` = QDOS `ser1`, `/dev/tty2` = `ser2` (speed and parity with `stty`,
