@@ -160,12 +160,16 @@ main(ac, av)
 	tty_new.c_cc[VTIME] = 0;
 	tcsetattr(fileno(stdin), TCSADRAIN, &tty_new);
 
+#ifdef QLMINIX	/* Minix 1.5 has signal() but no sigaction() in its libc */
+	signal(SIGALRM, update);
+#else
 	sa.sa_handler = update;
 	sigemptyset(&sa.sa_mask);
 	sigaddset(&sa.sa_mask, SIGALRM);
 	sigaddset(&sa.sa_mask, SIGINT);
 	sa.sa_flags = 0;
 	sigaction(SIGALRM, &sa, (struct sigaction *)0);
+#endif
 
 #ifdef BSD
 	itv.it_value.tv_sec = 0;

@@ -42,7 +42,11 @@ struct dk_st {			/* deck description structure		*/
 	int	num_cards;		/* number of cards in deck	*/
 	int	last_card;		/* number of last card picked	*/
 	bool	gojf_used;		/* set if gojf card out of deck	*/
+#ifdef QLMINIX
+	long	*offsets;	/* offsets for start of cards	*/
+#else
 	u_int64_t	*offsets;	/* offsets for start of cards	*/
+#endif
 };
 
 typedef struct dk_st	DECK;

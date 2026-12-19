@@ -117,12 +117,14 @@ open_score_file()
 		exit(1);
 	/* Set the close-on-exec flag.  If this fails for any reason, quit
 	 * rather than leave the score file open to tampering.  */
+#ifndef QLMINIX	/* Minix 1.5 fcntl has no F_GETFD/F_SETFD */
 	flags = fcntl(score_fd, F_GETFD);
 	if (flags < 0)
 		err(1, "fcntl F_GETFD");
 	flags |= FD_CLOEXEC;
 	if (fcntl(score_fd, F_SETFD, flags) == -1)
 		err(1, "fcntl F_SETFD");
+#endif
 	/*
 	 * This is done to take advantage of stdio, while still 
 	 * allowing a O_CREAT during the open(2) of the log file.

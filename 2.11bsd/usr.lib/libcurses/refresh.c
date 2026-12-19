@@ -27,6 +27,8 @@ STATIC bool	curwin;
 
 WINDOW	*_win = NULL;
 
+static int makech(), domvcur();
+
 wrefresh(win)
 reg WINDOW	*win;
 {

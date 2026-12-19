@@ -59,7 +59,12 @@
 extern int     datfd;			/* message file descriptor */
 extern volatile sig_atomic_t delhit;
 extern int     yea;
+#ifdef QLMINIX
+extern char data_file1[], data_file2[];
+extern unsigned data_len1, data_len2;
+#else
 extern char data_file[];	/* Virtual data file */
+#endif
 
 #define TAB     011
 #define LF      012

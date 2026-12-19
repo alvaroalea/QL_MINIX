@@ -96,14 +96,23 @@ typedef struct {
 
 typedef struct {
 	char	name[10];
+#ifdef QLMINIX	/* 100 scores of 520 bytes would exceed the 32 KB object limit of a 16-bit int target */
+	char	host[32];
+	char	game[32];
+#else
 	char	host[256];
 	char	game[256];
+#endif
 	int	planes;
 	int	time;
 	int	real_time;
 } SCORE;
 
+#ifdef QLMINIX
+#define SCORE_SCANF_FMT	"%9s %31s %31s %d %d %d"
+#else
 #define SCORE_SCANF_FMT	"%9s %255s %255s %d %d %d"
+#endif
 
 typedef struct displacement {
 	int	dx;

@@ -187,7 +187,15 @@ rdata()
 	int     sect;
 	char    ch;
 
+#ifdef QLMINIX
+	/* -mshort: no object over 32 KB (and brk() cannot grow the heap past ~32 KB), so setup's
+	   output is split in two arrays that data.c defines one after the other (checked here) */
+	if ((long) data_file2 - (long) data_file1 != (long) data_len1)
+		errx(1, "data arrays are not contiguous");
+	inptr = data_file1;
+#else
 	inptr = data_file;	/* Pointer to virtual data file */
+#endif
 	srandom(SEED);		/* which is lightly encrypted.  */
 
 	clsses = 1;

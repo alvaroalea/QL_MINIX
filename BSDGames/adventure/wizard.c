@@ -84,17 +84,22 @@ poof()
 int
 Start()
 {
-	int     d, t, delay;
+	int     d, t;
+	long    delay;		/* long: ints are 16 bits on Minix/QL */
 
+	if (saveday == 0 && savet == 0 ) {	/* never saved: a new game (the Minix/QL clock may read 1970) */
+		saved = -1;
+		return (FALSE);
+	}
 	datime(&d, &t);
-	delay = (d - saveday) * 1440 + (t - savet);	/* good for about a
+	delay = (long) (d - saveday) * 1440 + (t - savet);	/* good for about a
 							 * month     */
 
 	if (delay >= latncy) {
 		saved = -1;
 		return (FALSE);
 	}
-	printf("This adventure was suspended a mere %d minute%s ago.",
+	printf("This adventure was suspended a mere %ld minute%s ago.",
 	    delay, delay == 1 ? "" : "s");
 	if (delay <= latncy / 3) {
 		mspeak(2);

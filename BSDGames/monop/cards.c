@@ -39,7 +39,9 @@ __RCSID("$NetBSD: cards.c,v 1.14 2004/01/27 20:30:30 jsm Exp $");
 #endif /* not lint */
 
 #include <sys/types.h>
+#ifndef QLMINIX
 #include <sys/endian.h>
+#endif
 #include "monop.ext"
 #include "pathnames.h"
 
@@ -67,7 +69,11 @@ static void printmes(void);
 void
 init_decks()
 {
+#ifdef QLMINIX
+	long nc;		/* the file holds big-endian 32-bit numbers; int is 16 bits here */
+#else
 	int32_t nc;
+#endif
 
 	if ((deckf=fopen(cardfile, "r")) == NULL) {
 file_err:
@@ -78,11 +84,11 @@ file_err:
 	/* read number of community chest cards... */
 	if (fread(&nc, sizeof(nc), 1, deckf) != 1)
 		goto file_err;
-	CC_D.num_cards = be32toh(nc);
+	CC_D.num_cards = (int) be32toh(nc);
 	/* ... and number of community chest cards. */
 	if (fread(&nc, sizeof(nc), 1, deckf) != 1)
 		goto file_err;
-	CH_D.num_cards = be32toh(nc);
+	CH_D.num_cards = (int) be32toh(nc);
 	set_up(&CC_D);
 	set_up(&CH_D);
 }
@@ -97,6 +103,20 @@ set_up(dp)
 	int r1, r2;
 	int i;
 
+#ifdef QLMINIX
+	/* the file has 64-bit big-endian offsets; keep the low 32 bits in a long */
+	dp->offsets = (long *) calloc(dp->num_cards, sizeof (long));
+	if (dp->offsets == NULL)
+		err(1, NULL);
+	for (i = 0; i < dp->num_cards; i++) {
+		unsigned char b[8];
+		if (fread(b, 1, 8, deckf) != 8) {
+			perror(cardfile);
+			exit(1);
+		}
+		dp->offsets[i] = ((long) b[4] << 24) | ((long) b[5] << 16) | ((long) b[6] << 8) | b[7];
+	}
+#else
 	dp->offsets = (u_int64_t *) calloc(dp->num_cards, sizeof (u_int64_t));
 	if (dp->offsets == NULL)
 		err(1, NULL);
@@ -108,10 +128,15 @@ set_up(dp)
 	/* convert offsets from big-endian byte order */
 	for (i = 0; i < dp->num_cards; i++)
 		BE64TOH(dp->offsets[i]);
+#endif
 	dp->last_card = 0;
 	dp->gojf_used = FALSE;
 	for (i = 0; i < dp->num_cards; i++) {
+#ifdef QLMINIX
+		long	temp;
+#else
 		u_int64_t	temp;
+#endif
 
 		r1 = roll(1, dp->num_cards) - 1;
 		r2 = roll(1, dp->num_cards) - 1;
@@ -139,7 +164,17 @@ get_card(dp)
 		type_maj = getc(deckf);
 	} while (dp->gojf_used && type_maj == GOJF);
 	type_min = getc(deckf);
+#ifdef QLMINIX
+	{	/* getw reads an int (16 bits): the file has a big-endian 32-bit number */
+		long l = (long) getc(deckf) << 24;
+		l |= (long) getc(deckf) << 16;
+		l |= (long) getc(deckf) << 8;
+		l |= getc(deckf);
+		num = (int) l;
+	}
+#else
 	num = ntohl(getw(deckf));
+#endif
 	printmes();
 	switch (type_maj) {
 	  case '+':		/* get money		*/

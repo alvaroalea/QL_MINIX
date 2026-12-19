@@ -49,12 +49,18 @@ char	*fmt;
 int	*args; {
 
 	char	buf[100];
+#ifndef QLMINIX
 	FILE	junk;
 
 	junk._flag = _IOREAD|_IOSTRG;
 	junk._base = junk._ptr = buf;
+#endif
 	if (wgetstr(win, buf) == ERR)
 		return ERR;
+#ifdef QLMINIX
+	return _doscanf(1, buf, fmt, args);
+#else
 	junk._cnt = strlen(buf);
 	return _doscan(&junk, fmt, args);
+#endif
 }

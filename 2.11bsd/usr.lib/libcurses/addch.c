@@ -14,6 +14,8 @@ static char sccsid[] = "@(#)addch.c	5.1 (Berkeley) 6/7/85";
  *	This routine adds the character to the current position
  *
  */
+static int set_ch();
+
 waddch(win, c)
 reg WINDOW	*win;
 char		c;

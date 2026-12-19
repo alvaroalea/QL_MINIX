@@ -93,7 +93,9 @@
  * /usr/share/ -- JEH
  */
 #define WIZARD  "root"	/* the person allowed to use the -D option */
+#ifndef SHAREDIR
 #define SHAREDIR "/usr/share/games/bsdgames/hack/"
+#endif
 #define RECORD	"record"/* the file containing the list of topscorers */
 #define	NEWS	"news"	/* the file containing the latest hack news */
 #define	HELP	SHAREDIR "help"	/* the file containing a description of the commands */

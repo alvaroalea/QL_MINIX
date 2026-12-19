@@ -15,7 +15,11 @@ static char sccsid[] = "@(#)newwin.c	5.1 (Berkeley) 6/7/85";
 
 # include	"curses.ext"
 
+#ifdef QLMINIX
+#include <stdlib.h>	/* prototypes: malloc takes a 16-bit size_t here, so the long from sizeof must be converted */
+#else
 char	*malloc();
+#endif
 
 # define	SMALLOC	(short *) malloc
 
@@ -60,7 +64,7 @@ int	num_lines, num_cols, begy, begx;
 		win->_lastch[i] = _NOCHANGE;
 	}
 	for (i = 0; i < nl; i++)
-		if ((win->_y[i] = malloc(nc * sizeof win->_y[0])) == NULL) {
+		if ((win->_y[i] = malloc(nc * sizeof (char))) == NULL) {
 			for (j = 0; j < i; j++)
 				free(win->_y[j]);
 			free(win->_firstch);

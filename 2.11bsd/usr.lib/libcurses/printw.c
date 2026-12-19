@@ -49,13 +49,30 @@ WINDOW	*win;
 char	*fmt;
 int	*args; {
 
-	FILE	junk;
 	char	buf[512];
+
+#ifdef QLMINIX
+	/* Minix passes the arguments by address like the PDP-11 did: args is the va_list */
+	ql_vsprintf(buf, fmt, (char *) args);
+#else
+	FILE	junk;
 
 	junk._flag = _IOWRT + _IOSTRG;
 	junk._ptr = buf;
 	junk._cnt = 32767;
 	_doprnt(fmt, args, &junk);
 	putc('\0', &junk);
+#endif
 	return waddstr(win, buf);
 }
+
+#ifdef QLMINIX
+/* used by mille: ap is a Minix va_list, which is a plain pointer to the arguments */
+vwprintw(win, fmt, ap)
+WINDOW	*win;
+char	*fmt;
+char	*ap; {
+
+	return _sprintw(win, fmt, ap);
+}
+#endif

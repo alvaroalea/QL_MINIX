@@ -85,7 +85,11 @@ double getfltpar(s)
 	{
 		if (testnl() && s)
 			printf("%s: ", s);
+		#ifdef QLMINIX
+		i = ql_scan_double(&d);		/* libc scanf has no %lf */
+#else
 		i = scanf("%lf", &d);
+#endif
 		if (i < 0)
 			exit(1);
 		if (i > 0 && testterm())

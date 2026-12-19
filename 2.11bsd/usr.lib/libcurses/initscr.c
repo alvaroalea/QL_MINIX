@@ -22,7 +22,7 @@ initscr() {
 
 	reg char	*sp;
 	int		tstp();
-	int 		nfd;
+	int 		nfd = 3;	/* QL Minix: was uninitialised; look for the tty among stdin, stdout, stderr */
 
 # ifdef DEBUG
 	fprintf(outf, "INITSCR()\n");
