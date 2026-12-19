@@ -7,3 +7,23 @@ minix|ql|ansi|Minix console on the Sinclair QL:\
 	:so=\E[7m:se=\E[m:us=\E[4m:ue=\E[m:\
 	:sr=\EM:sf=^J:\
 	:ku=\E[A:kd=\E[B:kr=\E[C:kl=\E[D:kh=\E[H:
+
+# 80x24 variant for serial terminals (hack, atc... need at least 80x24): TERM=ansi80 (the QL console itself is 64x32)
+ansi80|minix80|ANSI terminal 80x24 with the same escapes as the QL console:\
+	:co#80:li#24:am:bs:ms:\
+	:cm=\E[%i%d;%dH:cl=\E[H\E[J:cd=\E[J:ce=\E[K:ho=\E[H:\
+	:up=\E[A:do=^J:nd=\E[C:le=^H:nl=^J:cr=^M:\
+	:al=\E[L:dl=\E[M:ic=\E[@:dc=\E[P:\
+	:so=\E[7m:se=\E[m:us=\E[4m:ue=\E[m:\
+	:sr=\EM:sf=^J:\
+	:ku=\E[A:kd=\E[B:kr=\E[C:kl=\E[D:kh=\E[H:
+
+# 85x32 console (6x8 font): run `cols 85` first (ESC [ ? 3 h), `cols 64` goes back
+minix85|ql85|Minix console on the Sinclair QL, 6x8 font:\
+	:co#85:li#32:am:bs:ms:\
+	:cm=\E[%i%d;%dH:cl=\E[H\E[J:cd=\E[J:ce=\E[K:ho=\E[H:\
+	:up=\E[A:do=^J:nd=\E[C:le=^H:nl=^J:cr=^M:\
+	:al=\E[L:dl=\E[M:ic=\E[@:dc=\E[P:\
+	:so=\E[7m:se=\E[m:us=\E[4m:ue=\E[m:\
+	:sr=\EM:sf=^J:\
+	:ku=\E[A:kd=\E[B:kr=\E[C:kl=\E[D:kh=\E[H:

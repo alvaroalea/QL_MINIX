@@ -223,3 +223,46 @@ GCC -mshort pitfalls found while porting (check every new source):
   `\r`. `kbd_key()` in `qlio.c` now sends `\r` (as the ST keyboard did); in cooked mode
   CRMOD turns it back into `\n`.
 - Manual pages are installed in `/usr/man` (the original `man.c` path), not `/usr/share/man`.
+
+## BSD games (2026-12-19)
+
+Source: `BSDGames/` (git subtree of vattam/BSDGames) and, for curses, `2.11bsd/usr.lib/libcurses` (subtree of bsdimp/2.11bsd).
+Build: `ql/build_games.sh [game...]` (no arguments = default list) puts binaries in `build/games/`, data in `build/games.lib/`;
+`mkusr.sh` copies them to `/usr/games` and `/usr/games/lib`, so `./mkwin 16 2 12` rebuilds the image.
+Everything under `BSDGames/` and `2.11bsd/` is patched under `#ifdef QLMINIX` only; the shims live in `ql/games/compat/`
+(`compat.h` is force-included; `libgames.a` = err/random/strftime/strtod/tcgetattr/math/printf with floats/...; `ql/rt/softdf.c` = soft double for the 68000).
+
+Working: adventure, hack, trek, robots, atc, tetris, worm, rain, snake, battlestar, mille, cribbage, hangman, monop, backgammon, wump, fish, quiz,
+arithmetic bcd caesar morse number pig ppt pom random primes. Not ported: gomoku (board > 32 KB object), sail, phantasia, canfield, boggle (not tried), hunt (network), dab (C++).
+
+Things to know:
+- **Console is 64x32**: hack, atc, robots, battlestar, mille, cribbage want 80x24. Use a serial terminal and `TERM=ansi80`
+  (termcap entry added in rootfs/etc/termcap), or accept the wrapping on the console.
+- **hack needs RAM**: with `RAMTOP=768` the largest free hole is 289 KB and hack needs about 230 KB plus fragmentation: use `minixwin1m.ini` (RAMTOP=1024).
+- Minix libc has no `vfprintf`, float printf/scanf, `sigaction`, `poll`, `select`, `fcntl(F_GETFD)`, `setvbuf` etc.: stubs/replacements in compat.
+- `size_t` is 16 bits: any unprototyped call such as `malloc(n*sizeof x)` passes a long and the callee reads its high half (0).
+  Include `<stdlib.h>`/`<string.h>` so the arguments are converted (this broke the first curses build: `newwin` got `malloc(0)`).
+- Objects are limited to 32767 bytes and the `brk` heap to about 32 KB (`MAX_PAGES` / `size_ok` in mm overflow 16 bits). Not changed (src/ untouched).
+- Minix `ctype.h` `tolower`/`toupper` macros use a global temporary: never two in one expression.
+- The Minix clock starts in 1970 (adventure's save-time check was adapted).
+
+## Non-blocking tty and 85-column console (2026-12-19)
+
+- **Non-blocking tty read** (`src/kernel/tty.c`, `do_read`, QL only): FS already passes `O_NONBLOCK` to the tty task in `TTY_FLAGS`;
+  when there is no input (cooked mode: no complete line) the read now returns `EAGAIN` instead of suspending.
+  `fcntl(fd, F_SETFL, O_NONBLOCK)` works; the flag lives in the open file description, so it is shared with the parent shell:
+  a program must restore it on exit (see `ql/games/test/nbtest.c`). Tested in the emulator by an agent: PASS.
+- **Selectable console font** (`src/kernel/qlvdu.c`, `qlfnt6.c`): 64 columns with the 8x8 font (default, byte aligned, fast) or
+  85 columns with a 6x8 font (cells are not byte aligned: `blit6`, `CELL6_GET/PUT`; slower). Switch with `ESC [ ? 3 h` (85) and
+  `ESC [ ? 3 l` (64), DECCOLM style, or with the command `cols 85` / `cols 64` (`ql/test/cols.c`). The screen is cleared on a switch.
+  `TERM=minix85` (termcap entry in `rootfs/etc/termcap`, co#85 li#32) tells curses about the wide mode.
+  The 6x8 font is the public-domain X11 5x8 font plus one blank column: `ql/tools/mkfont6.py > src/kernel/qlfnt6.c`.
+  `ql/tools/shotpng.py` renders a screen dump (32 KB from 0x20000) to PNG for looking at the console.
+- `/dev/kmem` starts at the kernel image and `ps` reads `/etc/psdatabase` (made by `ql/tools/mkpsdb.py`).
+
+Real-time games (tetris, worm, rain, snake): `compat.c` has `poll()` on stdin (non-blocking read peek, `QL_POLL_READ` makes
+`read` go through `ql_read` so the peeked byte is not lost), `usleep()` and `gettimeofday()` with 1/50 s resolution. Minix 1.5
+has no timer: `times()` returns 0, so they busy-wait on the process' own CPU ticks (tms_utime+tms_stime). `keypad`, `curs_set` and
+`baudrate` are no-op macros in `compat.h`. Use `cols 85` + `TERM=minix85` for these (they want 80x24).
+- **HZ is 50 on the QL** (`src/include/minix/const.h`): the QDOS frame poll that drives the clock runs at 50 Hz, but the ST value 60 was
+  still used, so `date`, `sleep`, `alarm` and the times ran 20% slow. Fixed; checked against the host clock (63 s of Minix time in 63.2 s).

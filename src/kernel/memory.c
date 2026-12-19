@@ -28,6 +28,9 @@
 #include "kernel.h"
 #include <minix/callnr.h>
 #include <minix/com.h>
+#if (MACHINE == QL)
+extern unsigned short ql_base_clicks;
+#endif
 
 #ifdef PORT_DEV
 #define NR_RAMS            5	/* number of RAM-type devices */
@@ -51,9 +54,17 @@ PUBLIC void mem_task()
   int r, caller, proc_nr;
 
   /* Initialize this task. */
+#if (MACHINE == QL)
+  /* QL: the kernel is loaded at a runtime address and linked at 0, so /dev/kmem
+   * starts at the kernel text; ps finds proc[] and tasktab[] by link address. */
+  ram_origin[KMEM_DEV] = (phys_bytes) ql_base_clicks << CLICK_SHIFT;
+  ram_limit[KMEM_DEV] = ((phys_bytes) (sizes[0] + sizes[1]) << CLICK_SHIFT) +
+                        ram_origin[KMEM_DEV];
+#else
   ram_origin[KMEM_DEV] = numap(SYSTASK, (vir_bytes) 0, (vir_bytes) 1);
   ram_limit[KMEM_DEV] = ((phys_bytes) sizes[1] << CLICK_SHIFT) +
                         ram_origin[KMEM_DEV];
+#endif
 #if (CHIP == INTEL)
   if (!protected_mode)
 	ram_limit[MEM_DEV] = 0x100000;	/* above 1M em_xfer word count fails */

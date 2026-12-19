@@ -9,7 +9,7 @@ CC="m68k-linux-gnu-gcc $QLDEF -std=gnu89 -m68000 -mshort -ffreestanding -fno-pic
 AS="m68k-linux-gnu-as --register-prefix-optional -m68000"
 K=$ROOT/src/kernel
 INC="-I$ROOT/src/include -I$K"
-KC="qlio qlqdos qlmain proc system clock memory misc tty table stshadow stdmp stprint stfnt stcon qlvdu qlutil qlstub"
+KC="qlfnt6 qlio qlqdos qlmain proc system clock memory misc tty table stshadow stdmp stprint stfnt stcon qlvdu qlutil qlstub"
 OBJS="$B/qlmpx.o $B/qlsys.o"
 $AS $K/qlmpx.s -o $B/qlmpx.o
 $AS $K/qlsys.s -o $B/qlsys.o

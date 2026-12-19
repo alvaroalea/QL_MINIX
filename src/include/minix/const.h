@@ -12,7 +12,12 @@
 #define TRUE               1	/* used for turning integers into Booleans */
 #define FALSE              0	/* used for turning integers into Booleans */
 
+#include <minix/config.h>
+#if (MACHINE == QL)
+#define HZ	          50	/* QL: the 50 Hz QDOS frame poll drives the clock */
+#else
 #define HZ	          60	/* clock freq (software settable on IBM-PC) */
+#endif
 #define BLOCK_SIZE      1024	/* # bytes in a disk block */
 #define SUPER_USER (uid_t) 0	/* uid_t of superuser */
 

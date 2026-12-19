@@ -7,7 +7,9 @@ cd "$(dirname "$0")"
 CMDS=${CMDS:-$ROOTCMDS}	# override: CMDS="..." ./mkroot.sh
 rm -rf build/rootfs
 cp -r rootfs build/rootfs
+mkdir -p build/rootfs/dev build/rootfs/mnt build/rootfs/root build/rootfs/tmp	# empty dirs are not kept by git
 mv build/rootfs/nodes.txt build/nodes.txt
+python3 tools/mkpsdb.py build/rootfs/etc/psdatabase	# addresses of the kernel/mm/fs tables for ps
 mkdir -p build/rootfs/bin
 for f in $CMDS; do [ -f build/bin/$f ] && cp build/bin/$f build/rootfs/bin/; done
 BLOCKS=${1:-520}

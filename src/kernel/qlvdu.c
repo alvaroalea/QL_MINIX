@@ -8,7 +8,10 @@
  * The video driver for the Sinclair QL (derived from stvdu.c)
  * Screen: mode 4, 512x256, 128 bytes per scan line.  A word holds 8 pixels:
  * first byte = green plane, second byte = red plane (both set = white).
- * Text: 8x8 font (font8) -> 64 columns x 32 rows.
+ * Text: two selectable modes, 32 rows of 8 scan lines in both:
+ *   8x8 font (font8) -> 64 columns (default, fast: one byte per char per line)
+ *   6x8 font (font6) -> 85 columns (slower: cells are not byte aligned)
+ * ESC [ ? 3 h selects 85 columns, ESC [ ? 3 l selects 64 columns (DECCOLM style); the screen is cleared.
  */
 #include "kernel.h"
 #include <sgtty.h>
@@ -16,7 +19,8 @@
 #include "tty.h"
 
 #define VIDEORAM_ADDR	0x20000L	/* QL screen RAM */
-#define NCOL		64	/* characters on a row */
+#define NCOL8		64	/* characters on a row, 8-pixel font */
+#define NCOL6		85	/* characters on a row, 6-pixel font */
 #define NROW		32	/* character rows */
 #define LINBYT		128	/* bytes per scan line */
 #define CHRBYT		2	/* bytes per character cell (green, red) */
@@ -36,6 +40,8 @@ FORWARD int moveto();
 FORWARD int beep();
 FORWARD int paint();
 FORWARD void console();
+FORWARD void vdumode();
+FORWARD void blit6();
 
 PRIVATE struct vduinfo {
 	char	*vram;		/* base of video ram */
@@ -46,12 +52,78 @@ PRIVATE struct vduinfo {
 	char	attr;		/* current attribute byte */
 	int	ccol;		/* current char column */
 	int	crow;		/* current char row */
+	int	ncol;		/* characters on a row (NCOL8 or NCOL6) */
+	int	cw;		/* character width in pixels (8 or 6) */
+	int	curc;		/* 6-pixel mode: column of the cursor cell (curs = start of its char row) */
 	char	savattr;	/* saved attribute byte */
 	int	savccol;	/* saved char column */
 	int	savcrow;	/* saved char row */
 	char	vbuf[20];	/* partial escape sequence */
 	char	*next;		/* next char in vbuf[] */
 } vduinfo;
+
+#define NCOL		(vduinfo.ncol)
+
+extern unsigned char font6[];
+
+/*===========================================================================*
+ *				6-pixel cells				     *
+ *===========================================================================*/
+/*
+ * In 6-pixel mode a cell starts at pixel 6*col, so it is not byte aligned: it
+ * lies in one or two 8-pixel groups (a group = green byte, red byte) of the
+ * scan line.  The pixels of a cell are held left aligned in bits 7..2 of a byte.
+ */
+#define CELL6_GET(lp, col, plane, res)					\
+  { register int p_ = (col) * 6, o_ = p_ & 7;				\
+    register unsigned char *bp_ = (lp) + ((p_ >> 3) << 1) + (plane);	\
+    register unsigned v_ = (unsigned) bp_[0] << 8;			\
+    if (o_ > 2) v_ |= bp_[2];						\
+    (res) = (unsigned char) (((v_ << o_) >> 8) & 0xFC); }
+
+#define CELL6_PUT(lp, col, plane, val)					\
+  { register int p_ = (col) * 6, o_ = p_ & 7;				\
+    register unsigned char *bp_ = (lp) + ((p_ >> 3) << 1) + (plane);	\
+    register unsigned m_ = 0xFC00u >> o_;				\
+    register unsigned v_ = (unsigned) bp_[0] << 8;			\
+    if (o_ > 2) v_ |= bp_[2];						\
+    v_ = (v_ & ~m_) | ((((unsigned) (val) & 0xFC) << 8) >> o_);		\
+    bp_[0] = (unsigned char) (v_ >> 8);					\
+    if (o_ > 2) bp_[2] = (unsigned char) v_; }
+
+/*
+ * draw cell 'col' of the char row starting at lp (8 scan lines, both planes):
+ * mode 0: glyph fp, 1: inverted glyph fp, 2: blank, 3: invert what is there
+ */
+PRIVATE void blit6(lp, col, fp, mode)
+register unsigned char *lp;
+int col;
+register unsigned char *fp;
+int mode;
+{
+  register int p = col * 6, o = p & 7, nl = 8, pl;
+  register unsigned m = 0xFC00u >> o, v, bits;
+  register unsigned char *bp = lp + ((p >> 3) << 1);
+
+  do {
+	for (pl = 0; pl < 2; pl++) {
+		v = (unsigned) bp[pl] << 8;
+		if (o > 2) v |= bp[pl + 2];
+		switch (mode) {
+		case 0:  bits = (((unsigned) *fp & 0xFC) << 8) >> o; break;
+		case 1:  bits = (((unsigned) ~*fp & 0xFC) << 8) >> o; break;
+		case 2:  bits = 0; break;
+		default: bits = ~v & m; break;
+		}
+		v = (v & ~m) | bits;
+		bp[pl] = (unsigned char) (v >> 8);
+		if (o > 2) bp[pl + 2] = (unsigned char) v;
+	}
+	if (mode < 2) fp++;
+	bp += LINBYT;
+  } while (--nl != 0);
+}
+
 
 /*===========================================================================*
  *				flush					     *
@@ -367,6 +439,8 @@ PRIVATE int vduansi(c)
 	if (v->next[0] == '?') { /* DEC private modes */
 		if (v->next[1] == '1')	  /* DECCKM */
 			app_mode = c == 'l' ? TRUE : FALSE;
+		else if (v->next[1] == '3' && v->next[2] == 0)	/* DECCOLM: h = 85 columns (6x8 font), l = 64 (8x8) */
+			vdumode(c == 'h' ? 6 : 8);
 	}
 	return;
   case '~': /* Minix-ST specific escape sequence */
@@ -504,6 +578,19 @@ PRIVATE cpychar(r1, c1, r2, c2)
   register nl;
   register struct vduinfo *v = &vduinfo;
 
+  if (v->cw == 6) {
+	register unsigned char *s6 = (unsigned char *)&v->vram[r1 * v->bytr];
+	register unsigned char *d6 = (unsigned char *)&v->vram[r2 * v->bytr];
+	unsigned char b;
+	nl = FONTH;
+	do {
+		CELL6_GET(s6, c1, 0, b); CELL6_PUT(d6, c2, 0, b);
+		CELL6_GET(s6, c1, 1, b); CELL6_PUT(d6, c2, 1, b);
+		s6 += LINBYT;
+		d6 += LINBYT;
+	} while (--nl != 0);
+	return;
+  }
   src = (unsigned char *)&v->vram[(r1 * v->bytr) + c1 * CHRBYT];
   dst = (unsigned char *)&v->vram[(r2 * v->bytr) + c2 * CHRBYT];
   nl = FONTH;
@@ -565,6 +652,10 @@ PRIVATE clrchar(r, c)
   register nl;
   register struct vduinfo *v = &vduinfo;
 
+  if (v->cw == 6) {
+	blit6((unsigned char *)&v->vram[r * v->bytr], c, (unsigned char *)0, 2);
+	return;
+  }
   p = (unsigned char *)&v->vram[(r * v->bytr) + c * CHRBYT];
   nl = FONTH;
   do {
@@ -587,6 +678,11 @@ PRIVATE moveto(r, c)
   v->ccol = c;
   if (c == NCOL)
 	c--;			/* show cursor in last column */
+  if (v->cw == 6) {
+	v->curs = &v->vram[r * v->bytr];
+	v->curc = c;
+	return;
+  }
   v->curs = &v->vram[(r * v->bytr) + c * CHRBYT];
 }
 
@@ -614,6 +710,10 @@ PRIVATE paint(c)
   register struct vduinfo *v = &vduinfo;
 
   c &= 0x7F;
+  if (v->cw == 6) {
+	blit6((unsigned char *)v->curs, v->curc, &font6[c<<3], v->attr & 1);
+	return;
+  }
   fp = &font8[c<<3];
   vp = (unsigned char *)v->curs;
   nl = FONTH;
@@ -640,6 +740,10 @@ int	onoff;
   register nl;
   register struct vduinfo *v = &vduinfo;
 
+  if (v->cw == 6) {
+	blit6((unsigned char *)v->curs, v->curc, (unsigned char *)0, 3);
+	return;
+  }
   vp = (unsigned char *)v->curs;
   nl = FONTH;
   do {
@@ -652,6 +756,18 @@ int	onoff;
 /*===========================================================================*
  *				vduinit				     *
  *===========================================================================*/
+PRIVATE void vdumode(cw)
+int cw;
+{
+  register struct vduinfo	*v = &vduinfo;
+
+  v->cw = cw;
+  v->ncol = (cw == 6 ? NCOL6 : NCOL8);
+  v->crow = v->ccol = 0;
+  moveto(0, 0);
+  clrarea(0, 0, v->nrow-1, NCOL-1);
+}
+
 PUBLIC void vduinit()
 {
   register struct vduinfo	*v = &vduinfo;
@@ -663,8 +779,7 @@ PUBLIC void vduinit()
   v->bytr = LINBYT * FONTH;	/* bytes per character row */
   v->attr = 0;
   v->vram = (char *)VIDEORAM_ADDR;
-  moveto(0, 0);		/* move cursor to upper left corner */
-  clrarea(0, 0, v->nrow-1, NCOL-1);
+  vdumode(8);		/* 64 columns; moves the cursor to the upper left corner and clears the screen */
   vducursor(1);		/* init the cursor */
 }
 #endif

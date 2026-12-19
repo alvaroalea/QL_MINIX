@@ -420,7 +420,7 @@ char *argv[];
 char *get_args(bufp)
 struct pstat *bufp;
 {
-	union {
+	union stk_u {
 #if (CHIP == M68000)
 		long stk_i;
 #else
@@ -428,7 +428,9 @@ struct pstat *bufp;
 #endif
 		char *stk_cp;
 		char stk_c;
-	} stk[ARG_MAX / sizeof(char *)], *sp;
+	} *sp, *sbase;
+	static union stk_u stk[ARG_MAX / sizeof(char *)];	/* static: get_args returns a pointer into it */
+	int shift;		/* 16-bit int systems align the frame on 2, not 4 */
 	enum {INITIAL, DONE, FAIL, NULL1, NULL2} state;
 	int nargv;		/* guessed # of (non-NULL) argv pointers seen */
 	int cnt;		/* # of bytes read from stack frame */
@@ -447,10 +449,12 @@ struct pstat *bufp;
 		     (char *) stk, cnt) != cnt)
 		return NULL;
 	
+	for (shift = 0; shift <= 2; shift += 2) {
+	sbase = (union stk_u *) ((char *) stk + shift);
 	state = INITIAL;
-	sp = &stk[cnt / sizeof(char *)];
+	sp = sbase + (cnt - shift) / sizeof(char *);
 	while (state != DONE && state != FAIL) {
-		if (--sp < &stk[0])
+		if (--sp < sbase)
 			state = FAIL;	/* wound up before start of buffer */
 		switch(state) {
 		case INITIAL:	/* no NULL seen yet */
@@ -467,7 +471,7 @@ struct pstat *bufp;
 			 * stack frame when it has assigned argv[0] to argv[1],
 			 * and has thus blown away its NULL pointer there.
 			 */
-			else if (sp > &stk[0] && sp[0].stk_cp == sp[-1].stk_cp){
+			else if (sp > sbase && sp[0].stk_cp == sp[-1].stk_cp){
 				nargv = 0;
 				state = NULL2;
 			}
@@ -478,7 +482,7 @@ struct pstat *bufp;
 			else if (sp[0].stk_i == nargv)
 				state = DONE;	/* think i got it */
 			/* next is same ugly patch as above */	
-			else if (sp > &stk[0] && sp[0].stk_cp == sp[-1].stk_cp)
+			else if (sp > sbase && sp[0].stk_cp == sp[-1].stk_cp)
 				nargv = 0;
 			else
 				nargv++;	/* ? some argv pointer ? */
@@ -488,6 +492,8 @@ struct pstat *bufp;
 		}	
 	}
 	
+	if (state == DONE) break;
+	}
 	if (state != DONE)
 		return NULL;
 

@@ -494,6 +494,14 @@ message *m_ptr;			/* pointer to message sent to the task */
   /* Try to get chars.  This call either gets enough, or gets nothing. */
   code = rd_chars(tp);
 
+#if (MACHINE == QL)
+  /* Non-blocking read (O_NONBLOCK, passed by FS in TTY_FLAGS): nothing there -> EAGAIN, do not suspend */
+  if (code == SUSPEND && m_ptr->TTY_FLAGS != 0) {
+	tp->tty_inleft = 0;
+	code = EAGAIN;
+  }
+#endif
+
   caller = (int) tp->tty_inproc;
   tty_reply(TASK_REPLY, m_ptr->m_source, caller, code, 0L, 0L);
 }
