@@ -1,0 +1,8 @@
+# Command sets shared by mkroot.sh, mkdisk.sh and mkwin (sourced, not run).
+# ROOTCMDS : /bin of the root file system (hard disk image and sQLux floppy directory)
+# FLOPPYCMDS: /bin of the 720 KB floppy (450-block root: no room for sed)
+# Everything else compiled in build/bin goes to /usr/bin of the WIN image (mkwin).
+ROOTCMDS="bad sh ls cat echo cp mv rm mkdir rmdir ln chmod chown pwd date df du ps mount umount sync kill sleep head wc grep more sort ed od dd tar sed cmp diff mkfs fsck login getty passwd stty uname printroot fmap"
+FLOPPYCMDS=$(for c in $ROOTCMDS; do [ $c = sed ] || echo -n "$c "; done)
+# built here but not user commands (login2, pt: system test programs)
+NOTUSR="login2 pt"

@@ -5,7 +5,7 @@ cd "$(dirname "$0")"
 ROOT=$PWD/..
 B=$PWD/build
 mkdir -p $B
-CC="m68k-linux-gnu-gcc $QLDEF -std=gnu89 -m68000 -mshort -ffreestanding -fno-pic -mstrict-align -fno-store-merging -O2 -fno-ivopts -fno-tree-slsr -fno-tree-scev-cprop -w"
+CC="m68k-linux-gnu-gcc $QLDEF -std=gnu89 -m68000 -mshort -ffreestanding -fno-pic -mstrict-align -fno-store-merging -fno-expensive-optimizations -fno-tree-ch -O2 -fno-ivopts -fno-tree-slsr -fno-tree-scev-cprop -w"
 AS="m68k-linux-gnu-as --register-prefix-optional -m68000"
 K=$ROOT/src/kernel
 INC="-I$ROOT/src/include -I$K"

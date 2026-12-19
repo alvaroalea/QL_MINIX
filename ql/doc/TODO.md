@@ -98,8 +98,16 @@ sQLux** (Minerva 1.98 and the JS ROM); nothing has been tested on a real QL yet.
   into `movew %a0@(1),%d0`, an odd-address word access (address error on the
   68000; `-mstrict-align` does not stop it). Fix: `-fno-expensive-optimizations`
   in `build_lib.sh`/`build_cmds.sh`. `build.sh`, `build_sys.sh`, `build_sh.sh`
-  do not have it yet; the `df` `-O2` problem below may be the same cause
-  (look for `movew`/`movel` at odd offsets in the objdump).
+  now all have it (GCC 14.2, `-mshort`).
+- **GCC 14 `-mshort` miscompile in `-ftree-ch`**: `*++p` after `p = buf-1` becomes
+  `buf+65536` (65535+1 not wrapped to the 16-bit sizetype); broke `sed`'s
+  `cmdline()` (no command compiled). Fix: `-fno-tree-ch` in all build scripts.
+  The same fold also happens in `forwprop` (`mp[-1]` after `mp++` -> `mp+65536`, broke
+  `df` `getname`), but `-fno-tree-forwprop` breaks `malloc` (`p - PTRSIZE`, size_t is
+  16 bit), so `df|dd|more|readfs` (asm shows `moveq #1,dN; swap dN` / `+65536`) are built
+  with `-O0` instead (`build_cmds.sh`). Check new commands with a grep of the `-S` output.
+  `sed.c` also needed forward `static` declarations (and `memcmp` renamed
+  `sedmemcmp`). Other miscompiles may exist; GCC 12 untested.
 - Building with `-O2` breaks `df` (`getname` does not split the `mtab` line).
   Avoided with `-O0` (`build_cmds.sh`, list `df|fmap`). The responsible
   optimization has not been found; other commands may have similar problems.
@@ -120,7 +128,7 @@ sQLux** (Minerva 1.98 and the JS ROM); nothing has been tested on a real QL yet.
 
 ## Images and formats
 
-- `minix_720.img`: 78 sectors (~39 KB) are free. The 450-block root uses 423.
+- `minix_720.img`: root of 450 blocks without `sed` (`FLOPPYCMDS` in `rootcmds.sh`); the 520-block root does not fit. The WIN image puts every command not in the root `/bin` into `/usr/bin` (94 files).
   Shrink the root or drop commands if space is needed.
 - The WIN `/usr` is empty; decide what goes in it (binaries, `/usr/include`).
 - The user's example `./mkwin 8 2 12` does not fit (2+12 > 8); the script

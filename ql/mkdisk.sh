@@ -4,8 +4,12 @@
 set -e
 cd "$(dirname "$0")"
 OUT=build/minix_720.img
+. ./rootcmds.sh
+# the floppy root is 450 blocks and has no sed (see rootcmds.sh); disk_minix/minix_root is the bigger one
+mkdir -p build/fd
+CMDS="$FLOPPYCMDS" ./mkroot.sh 450 build/fd/minix_root >/dev/null
 rm -f $OUT
 qltools $OUT -fdd MINIX >/dev/null
-qltools $OUT -t -W disk_minix/boot disk_minix/qlboot disk_minix/minix_img disk_minix/minix_root
+qltools $OUT -t -W disk_minix/boot disk_minix/qlboot disk_minix/minix_img build/fd/minix_root
 qltools $OUT -i
 qltools $OUT -d

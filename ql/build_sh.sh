@@ -6,7 +6,7 @@ S=../src
 L=build/lib
 mkdir -p build
 LG=$(m68k-linux-gnu-gcc -m68000 -mshort -print-libgcc-file-name)
-CF="-std=gnu89 -U__STDC__ -D_POSIX_SOURCE -D_MINIX -m68000 -mshort -ffreestanding -fno-pic -fno-ivopts -fno-tree-slsr -fno-tree-scev-cprop -fno-store-merging -mstrict-align ${SHOPT:--O0} -w -I$S/include"
+CF="-std=gnu89 -U__STDC__ -D_POSIX_SOURCE -D_MINIX -m68000 -mshort -ffreestanding -fno-pic -fno-ivopts -fno-tree-slsr -fno-tree-scev-cprop -fno-store-merging -fno-expensive-optimizations -fno-tree-ch -mstrict-align ${SHOPT:--O0} -w -I$S/include"
 mkdir -p build/sh build/bin
 for f in $S/commands/sh/sh*.c; do
   m68k-linux-gnu-gcc $CF -c $f -o build/sh/$(basename ${f%.c}).o

@@ -211,12 +211,20 @@ static int eflag;		/* -e option flag */
 static int gflag;		/* -g option flag */
 
 
+/* Forward declarations (static functions used before their definition) */
+static void compile(), resolve();
+static int cmdcomp(), cmdline(), selected(), match(), advance(), substitute();
+static char *rhscomp(), *recomp(), *address(), *gettext(), *ycomp(), *place();
+static char *getline();
+static int sedmemcmp();
+static label *search();
+static void dosub(), command(), initget(), readout(), openfile(), listto(), truncated(), get();
+
 main(argc, argv)
 /* Main sequence of the stream editor */
 int argc;
 char *argv[];
 {
-  void compile(), resolve();
 
   eargc = argc;			/* set local copy of argument count */
   eargv = argv;			/* set local copy of argument list */
@@ -1113,7 +1121,7 @@ register char *ep;		/* regular expression element ptr */
 		bbeg = brastart[*ep];
 		ct = bracend[*ep++] - bbeg;
 
-		if (memcmp(bbeg, lp, ct)) {
+		if (sedmemcmp(bbeg, lp, ct)) {
 			lp += ct;
 			continue;
 		}
@@ -1123,7 +1131,7 @@ register char *ep;		/* regular expression element ptr */
 		bbeg = brastart[*ep];
 		ct = bracend[*ep++] - bbeg;
 		curlp = lp;
-		while (memcmp(bbeg, lp, ct)) lp += ct;
+		while (sedmemcmp(bbeg, lp, ct)) lp += ct;
 
 		while (lp >= curlp) {
 			if (advance(lp, ep)) return(TRUE);
@@ -1547,7 +1555,7 @@ register char *buf;		/* where to send the input */
   return buf;
 }
 
-static int memcmp(a, b, count)
+static int sedmemcmp(a, b, count)
 /* Return TRUE if *a... == *b... for count chars, FALSE otherwise */
 register char *a, *b;
 {
