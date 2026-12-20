@@ -60,6 +60,7 @@ struct inode *rip;		/* ptr to the inode */
   if (rip->i_count > 1) return;
   dev = (dev_t) rip->i_zone[0];
   find_dev(dev);
+  dev_mess.DEVICE = dev;
   (*dmap[major].dmap_close)(task, &dev_mess);
 }
 
@@ -182,6 +183,23 @@ message *mess_ptr;		/* pointer to message for task */
   if (r != OK) panic("rw_dev: can't send", NO_NUM);
 }
 
+
+#if (MACHINE == QL)
+/*===========================================================================*
+ *				ql_close				     *
+ *===========================================================================*/
+PUBLIC void ql_close(task_nr, mess_ptr)
+int task_nr;			/* which task to call */
+message *mess_ptr;		/* pointer to message for task */
+{
+/* A device served by qlio.c (/dev/qdos) keeps state between calls: tell the
+ * task when the last file descriptor is closed (also when a process dies).
+ */
+  mess_ptr->m_type = DISK_CLOSE;
+  mess_ptr->PROC_NR = who;
+  rw_dev(task_nr, mess_ptr);
+}
+#endif
 
 /*===========================================================================*
  *				rw_dev2					     *

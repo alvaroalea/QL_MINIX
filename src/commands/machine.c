@@ -100,6 +100,16 @@ char **argv;
     else exit(1);
 #endif
 
+#if (MACHINE == QL)
+    if (argc == 1) {
+      printf("QL\n");
+      exit(0);
+    }
+    else
+    if (strcmp(argv[1], "QL") == 0) exit(0);
+    else exit(1);
+#endif
+
 #if (MACHINE == AMIGA)
     if (argc == 1) {
       printf("AMIGA\n");
@@ -122,7 +132,7 @@ char **argv;
 
 #if (MACHINE != IBM_PC) & \
     (MACHINE != SUN_4) & \
-    (MACHINE != ATARI) & (MACHINE != AMIGA) & (MACHINE != MACINTOSH)
+    (MACHINE != ATARI) & (MACHINE != QL) & (MACHINE != AMIGA) & (MACHINE != MACINTOSH)
     if (argc == 1) printf("unknown\n");
     exit(1);
 #endif

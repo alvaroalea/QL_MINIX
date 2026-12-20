@@ -52,6 +52,8 @@ on `/usr` if it is mapped.
 |---|---|---|---|---|
 | `/dev/fm0`..`fm15` | block | 7 | working | a QDOS file used as a Minix V1 file system (loopback). Works on emulators and real hardware. Served by the FLOPPY task slot (`src/kernel/qlio.c`). |
 | `/dev/qlctl` | char | 8 | working | text control of the fm mappings: reading lists them, writing `fmN NAME` maps and `fmN` unmaps. Used by `fmap`. |
+| `/dev/rtc` | char | 9 | working | the QL clock (QDOS `MT.RCLCK`/`MT.SCLCK`): reading gives the time as decimal Unix seconds, writing sets it. Used by `qlrtc`. |
+| `/dev/qdos` | char | 10 | working | QDOS files through QDOS calls (one channel at a time, closed when the descriptor is closed): write `r NAME`, `w NAME` or `d NAME` to open, then read/write the data (a directory reads as raw 64-byte QDOS headers). Used by `qdos`. |
 | `/dev/fd0`..`fd3` | block | 2 | planned | whole floppy `flp1_`..`flp4_` (`*D2D`), 720K preset: 80 cyl, 2 heads, 9 sectors; read-only until geometry is set |
 | `/dev/sd0`..`sd7` | block | 3 | planned | QubIDE/hard-disk partitions `win1_`..`win8_` (`*W`) with a geometry utility |
 
@@ -92,6 +94,44 @@ it can also be done with `echo` from a script. Programs that read
 `/etc/termcap` need to match: `TERM=minix` for 64 columns, `TERM=minix85` for
 85. The games that want 80x24 (hack, atc...) are best played with `cols 85`
 and `TERM=minix85`.
+
+Set the variable with `TERM=minix85 export TERM` (one command, no `;`). The
+Minix `sh` currently loses unexported variables after `;` or `&&` (it seems to
+run each part in a new shell), so `TERM=minix85; export TERM` does not change
+`TERM`.
+
+## Moving files to and from QDOS: qdos
+
+`qdos` copies files between Minix and any QDOS file system (flp, win, ram...,
+the same names QDOS uses: `flp1_file`, `win1_dir_file`). It goes through QDOS
+itself, so it needs no sector access and works on every device QDOS can read.
+
+```
+qdos -dl [NAME]      list a QDOS directory (default flp1_); l = long, R = recursive
+qdos -r NAME         copy the QDOS file NAME to the standard output
+qdos -w NAME         copy the standard input to the QDOS file NAME (replaces it)
+```
+
+Example: `qdos -r flp1_notes_txt >/tmp/notes`, `qdos -w win1_copy </bin/ls`.
+If you make links (`ln /bin/qdos /bin/qdosdir`, `qdosread`, `qdoswrite`) the
+program acts as that function, like `tosdir`/`tosread`/`toswrite` on the ST;
+the images do not contain them. There is no conversion: QDOS text uses the
+same NL as Minix.
+
+## Clock
+
+Minix reads the QL clock when it boots, so `date` starts with the QDOS date
+(the QL clock has no time zone; Minix shows it as is). `date MMDDYYhhmm` sets
+only the Minix clock. To synchronise both clocks:
+
+```
+qlrtc                show the QL clock and the Minix clock
+qlrtc -s             set the Minix clock from the QL clock
+qlrtc -w             write the Minix clock to the QL clock (MT.SCLCK)
+```
+
+`MT.SCLCK` sets the QDOS clock only: on a Minerva MK I (hardware) or a Gold
+Card it is not kept across a reboot (see `ql/doc/TODO.md`).
 
 ## Serial ports
 

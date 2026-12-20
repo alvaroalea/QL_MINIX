@@ -9,7 +9,7 @@ LG=$(m68k-linux-gnu-gcc -m68000 -mshort -print-libgcc-file-name)
 CF="-std=gnu89 -U__STDC__ -D_POSIX_SOURCE -D_MINIX -m68000 -mshort -ffreestanding -fno-pic -fno-ivopts -fno-tree-slsr -fno-tree-scev-cprop -fno-store-merging -fno-expensive-optimizations -fno-tree-ch -mstrict-align ${CMDOPT:--O2} -w -I$S/include"
 mkdir -p build/bin build/cmd
 for n in "$@"; do
-	XO=; case $n in df|fmap|dd|more|readfs) XO=-O0;; ed) XO=-fno-tree-forwprop;; esac	# GCC14 -mshort folds p[-1] after ++ into +65536 (see doc/TODO.md)
+	XO=; case $n in df|fmap|dd|more|readfs|date) XO=-O0;; ed) XO=-fno-tree-forwprop;; esac	# GCC14 -mshort folds p[-1] after ++ into +65536 (see doc/TODO.md)
 	m68k-linux-gnu-gcc $CF $XO -c $S/commands/$n.c -o build/cmd/$n.o 2>build/cmd/$n.err || { echo "CC FAIL $n"; head -3 build/cmd/$n.err; continue; }
 	# stack+heap room (what fixbin.sh did with chmem on the 8086); the default is 12 KB
 	case $n in

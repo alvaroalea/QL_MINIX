@@ -24,4 +24,6 @@ long qd_cure();	/* (long chan) enable the cursor (keyboard focus) */
 int qd_keyrow();	/* (int row) -> 8 key bits (IPC KEYROW) */
 long qd_rjob();	/* (long job) remove a job */
 long qd_susjb();	/* (long job) suspend a job indefinitely */
+long qd_rtc_get();	/* (long *unixtime) QL clock (MT.RCLCK) as Unix seconds, 0 if before 1970 */
+long qd_rtc_set();	/* (long unixtime) set the QL clock (MT.SCLCK) */
 #endif

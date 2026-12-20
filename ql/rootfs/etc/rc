@@ -1,4 +1,3 @@
-echo "Minix 1.5 on the Sinclair QL"
 /bin/printroot >/etc/mtab
 if /bin/fmap -q 1
 then

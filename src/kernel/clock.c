@@ -30,6 +30,9 @@
 #include <minix/callnr.h>
 #include <minix/com.h>
 #include "proc.h"
+#if (MACHINE == QL)
+#include "qlqdos.h"
+#endif
 
 /* Constant definitions. */
 #define MILLISEC         100	/* how often to call the scheduler (msec) */
@@ -47,6 +50,8 @@
 
 #if (CHIP == M68000)
 #define FLUSH_MASK      0x07	/* bit mask used for flushing RS232 input */
+#endif
+#if (MACHINE == ATARI)
 #define TIMER_FREQ   2457600L	/* timer 3 input clock frequency */
 #endif
 
@@ -272,7 +277,7 @@ PUBLIC unsigned read_counter()
 }
 #endif
 
-#if (CHIP == M68000)
+#if (MACHINE == ATARI)
 #include "staddr.h"
 #include "stmfp.h"
 
@@ -290,6 +295,22 @@ PRIVATE void init_clock()
 	MFP->mf_tcdr = TIMER_FREQ/(64*4*HZ);
   while ((MFP->mf_tcdr & 0xFF) != TIMER_FREQ/(64*4*HZ));
   MFP->mf_tcdcr |= (T_Q064<<4);
+}
+#endif
+
+#if (MACHINE == QL)
+/*===========================================================================*
+ *				init_clock				     *
+ *===========================================================================*/
+PRIVATE void init_clock()
+{
+/* The tick is the QDOS frame poll (kb_timer in qlio.c): no timer to program.
+ * Take the date from the QL clock (the same call as /dev/rtc uses); if the QL
+ * clock is not set the time stays at 1970 until qlrtc or date sets it.
+ */
+  long t;
+
+  if (qd_rtc_get(&t) == 0) boot_time = t;
 }
 #endif
 

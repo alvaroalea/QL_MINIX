@@ -37,6 +37,8 @@
 #define FM_NAMELEN	  40
 #define MAJ_FM		   7	/* major of /dev/fmX (see fs/table.c) */
 #define MAJ_CTL		   8	/* major of the control device /dev/qlctl */
+#define MAJ_RTC		   9	/* major of /dev/rtc: the QL clock as decimal Unix seconds */
+#define MAJ_QDOS	  10	/* major of /dev/qdos: QDOS files, see do_qdos */
 #define CTL_CMDLEN	 120
 #define SECTOR		 512
 
@@ -71,6 +73,8 @@ FORWARD void rs_poll();
 FORWARD void qdos_init();
 FORWARD int do_rdwt();
 FORWARD int do_ctl();
+FORWARD int do_rtc();
+FORWARD int do_qdos();
 FORWARD void rs_open();
 FORWARD void kbd_key();
 FORWARD void qcat();
@@ -112,6 +116,7 @@ PUBLIC void floppy_task()
 	    case DISK_READ:
 	    case DISK_WRITE:	r = do_rdwt(&mess);		break;
 	    case SCATTERED_IO:	r = do_vrdwt(&mess, do_rdwt);	break;
+	    case DISK_CLOSE:	r = do_qdos(&mess);		break;
 	    default:		r = EINVAL;			break;
 	}
 	mess.m_type = TASK_REPLY;
@@ -182,6 +187,22 @@ PRIVATE void qdos_init()
  * the fmap utility checks /etc/mtab before writing. */
 PRIVATE char ctlbuf[NR_FM * (FM_NAMELEN + 12)];
 
+PRIVATE int text_read(mp, buf, len, user)
+register message *mp;
+char *buf;
+int len;
+phys_bytes user;
+{
+/* Answer a read of a text device whose whole contents are buf[0..len-1]. */
+  int n;
+
+  if (mp->POSITION >= len) return(0);
+  n = len - (int) mp->POSITION;
+  if (n > mp->COUNT) n = mp->COUNT;
+  phys_copy((phys_bytes) (buf + (int) mp->POSITION), user, (phys_bytes) n);
+  return(n);
+}
+
 PRIVATE int ctl_list()
 {
   int i, n;
@@ -217,12 +238,7 @@ register message *mp;
   if (user == 0) return(EINVAL);
 
   if (mp->m_type == DISK_READ) {		/* list the mappings */
-	len = ctl_list();
-	if (mp->POSITION >= len) return(0);
-	n = len - (int) mp->POSITION;
-	if (n > mp->COUNT) n = mp->COUNT;
-	phys_copy((phys_bytes) (ctlbuf + (int) mp->POSITION), user, (phys_bytes) n);
-	return(n);
+	return(text_read(mp, ctlbuf, ctl_list(), user));
   }
 
   /* DISK_WRITE: one command */
@@ -256,6 +272,168 @@ register message *mp;
 }
 
 /*===========================================================================*
+ *				do_rtc					     *
+ *===========================================================================*/
+/* /dev/rtc: the QL clock (MT.RCLCK / MT.SCLCK, see qlqdos.c).
+ *   read:   the time as decimal Unix seconds and a newline
+ *   write:  decimal Unix seconds: set the QL clock
+ * The qlrtc utility uses it to synchronise Minix' clock and the QL's. */
+PRIVATE int do_rtc(mp)
+register message *mp;
+{
+  char buf[16], digits[16];
+  register struct proc *rp;
+  phys_bytes user;
+  long t;
+  int n, len;
+
+  if ((mp->DEVICE & 0xFF) != 0) return(ENXIO);
+  if (mp->COUNT <= 0) return(0);
+  rp = proc_addr(mp->PROC_NR);
+  user = umap(rp, D, (vir_bytes) mp->ADDRESS, (vir_bytes) mp->COUNT);
+  if (user == 0) return(EINVAL);
+
+  if (mp->m_type == DISK_READ) {
+	if (qd_rtc_get(&t) != 0) return(EIO);
+	n = 0;
+	do { digits[n++] = '0' + (int) (t % 10); t /= 10; } while (t > 0);
+	for (len = 0; n > 0; ) buf[len++] = digits[--n];
+	buf[len++] = '\n';
+	return(text_read(mp, buf, len, user));
+  }
+
+  len = mp->COUNT;
+  if (len > 15) return(EINVAL);
+  phys_copy(user, (phys_bytes) buf, (phys_bytes) len);
+  t = 0;
+  for (n = 0; n < len && buf[n] >= '0' && buf[n] <= '9'; n++)
+	t = t * 10 + (buf[n] - '0');
+  if (n == 0 || (n < len && buf[n] != '\n' && buf[n] != ' ')) return(EINVAL);
+  if (qd_rtc_set(t) != 0) return(EIO);
+  return(mp->COUNT);
+}
+
+/*===========================================================================*
+ *				do_qdos					     *
+ *===========================================================================*/
+/* /dev/qdos: move files between Minix and QDOS file systems (qdos, qdosdir,
+ * qdosread and qdoswrite use it).  One QDOS channel at a time.
+ *   write (no channel open): a command, text:
+ *	"r NAME"   open the QDOS file NAME for reading
+ *	"w NAME"   create NAME (replacing it) for writing
+ *	"d NAME"   open the directory NAME (e.g. "flp1_" or "win1_sub_")
+ *   read:   the file data; for a directory the raw 64-byte QDOS file headers
+ *   write (after "w"): the file data
+ * The channel is closed when the last file descriptor is closed (DISK_CLOSE
+ * from fs/device.c:ql_close), so it is not left open when a process dies.
+ * QDOS text files use NL like Minix: no conversion. */
+#define QF_IDLE		0
+#define QF_READ		1
+#define QF_WRITE	2
+#define QF_DIR		3
+#define DIRENT		64	/* size of a QDOS file header */
+
+PRIVATE long qfchan;		/* open QDOS channel, 0 = none */
+PRIVATE int qfmode;
+
+PRIVATE int qerrno(err)
+long err;
+{
+/* QDOS error code -> Minix errno. */
+  switch (err) {
+	case -6:  return(ENOMEM);	/* out of memory */
+	case -7:  return(ENOENT);	/* not found (drive or file) */
+	case -8:  return(EEXIST);	/* already exists */
+	case -9:  return(EBUSY);	/* in use */
+	case -11: return(ENOSPC);	/* drive full */
+	case -12: return(EINVAL);	/* bad name */
+	case -14: return(EROFS);	/* read only */
+	default:  return(EIO);
+  }
+}
+
+PRIVATE void qf_close()
+{
+  if (qfchan) qd_close(qfchan);
+  qfchan = 0;
+  qfmode = QF_IDLE;
+}
+
+PRIVATE int do_qdos(mp)
+register message *mp;
+{
+  register struct proc *rp;
+  char cmd[56], *p;
+  phys_bytes user;
+  long err, ch;
+  int n, len, got, chunk, total, omode;
+
+  if (mp->m_type == DISK_CLOSE) { qf_close(); return(OK); }
+  if ((mp->DEVICE & 0xFF) != 0) return(ENXIO);
+  if (mp->COUNT <= 0) return(0);
+  rp = proc_addr(mp->PROC_NR);
+  user = umap(rp, D, (vir_bytes) mp->ADDRESS, (vir_bytes) mp->COUNT);
+  if (user == 0) return(EINVAL);
+
+  if (mp->m_type == DISK_READ) {
+	if (qfmode != QF_READ && qfmode != QF_DIR) return(EBADF);
+	chunk = mp->COUNT;
+	if (chunk > sizeof(iobuf)) chunk = sizeof(iobuf);
+	if (qfmode == QF_DIR) {
+		chunk -= chunk % DIRENT;
+		if (chunk == 0) return(EINVAL);
+	}
+	got = 0;
+	err = qd_fstrg(qfchan, iobuf, chunk, -1, &got);
+	if (err != 0 && err != Q_ERR_EF && err != Q_ERR_NC) return(qerrno(err));
+	if (got > 0) phys_copy((phys_bytes) iobuf, user, (phys_bytes) got);
+	return(got);
+  }
+
+  /* DISK_WRITE */
+  if (qfmode == QF_WRITE) {
+	rp->p_physio = 1;		/* disable (un)shadowing */
+	total = 0;
+	while (total < mp->COUNT) {
+		chunk = mp->COUNT - total;
+		if (chunk > sizeof(iobuf)) chunk = sizeof(iobuf);
+		phys_copy(user + total, (phys_bytes) iobuf, (phys_bytes) chunk);
+		got = 0;
+		err = qd_sstrg(qfchan, iobuf, chunk, -1, &got);
+		if (err != 0 || got != chunk) {
+			rp->p_physio = 0;
+			return(err != 0 ? qerrno(err) : EIO);
+		}
+		total += chunk;
+	}
+	rp->p_physio = 0;
+	return(total);
+  }
+  if (qfmode != QF_IDLE) return(EBADF);
+
+  /* A command: "r NAME", "w NAME" or "d NAME". */
+  len = mp->COUNT;
+  if (len > sizeof(cmd) - 1) return(EINVAL);
+  phys_copy(user, (phys_bytes) cmd, (phys_bytes) len);
+  cmd[len] = 0;
+  while (len > 0 && (cmd[len - 1] == '\n' || cmd[len - 1] == ' ' || cmd[len - 1] == '\r'))
+	cmd[--len] = 0;
+  if (cmd[1] != ' ' || cmd[2] == 0) return(EINVAL);
+  p = cmd + 2;
+  switch (cmd[0]) {
+	case 'r': omode = 1; n = QF_READ; break;	/* old, shared */
+	case 'w': omode = 3; n = QF_WRITE; break;	/* new, overwrite */
+	case 'd': omode = 4; n = QF_DIR; break;		/* directory */
+	default: return(EINVAL);
+  }
+  err = qd_open(p, omode, &ch);
+  if (err != 0) return(qerrno(err));
+  qfchan = ch;
+  qfmode = n;
+  return(mp->COUNT);
+}
+
+/*===========================================================================*
  *				do_rdwt					     *
  *===========================================================================*/
 PRIVATE int do_rdwt(mp)
@@ -271,6 +449,8 @@ register message *mp;
 
   /* FS hands us the whole device number: major in the high byte. */
   if (((mp->DEVICE >> 8) & 0xFF) == MAJ_CTL) return(do_ctl(mp));
+  if (((mp->DEVICE >> 8) & 0xFF) == MAJ_RTC) return(do_rtc(mp));
+  if (((mp->DEVICE >> 8) & 0xFF) == MAJ_QDOS) return(do_qdos(mp));
   if (((mp->DEVICE >> 8) & 0xFF) != MAJ_FM) return(ENXIO);
   drive = mp->DEVICE & 0xFF;
 #ifdef QLIO_NODISK

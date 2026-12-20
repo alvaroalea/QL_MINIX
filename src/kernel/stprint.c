@@ -29,9 +29,16 @@
 #include <minix/com.h>
 #include "proc.h"
 
+#if (MACHINE == ATARI)
 #include "staddr.h"
 #include "stsound.h"
 #include "stmfp.h"
+#define PRT_BUSY()	(MFP->mf_gpip & IO_PBSY)
+#else
+/* The QL has no Centronics port the kernel can drive (no MFP/YM2149):
+ * the printer always reports busy, so writes fail with EIO. */
+#define PRT_BUSY()	1
+#endif
 
 static void do_write();
 static void do_done();
@@ -95,7 +102,7 @@ register message *mp;
   if (addr == 0)
 	r = E_BAD_ADDR;
 
-  if (MFP->mf_gpip & IO_PBSY) {
+  if (PRT_BUSY()) {
 	printf("Printer is not available\n");
 	r = EIO;
   }
@@ -187,14 +194,14 @@ PUBLIC void piaint()
 /*	printf("printer: spurious interrupt\n"); */
 	return;
   }
-  if (MFP->mf_gpip & IO_PBSY) {
+  if (PRT_BUSY()) {
 	printf("printer: still busy\n");
 	return;
   }
 
   while (left > 0) {
 	outc(*addr++); left--;
-	if (MFP->mf_gpip & IO_PBSY)
+	if (PRT_BUSY())
 		return;
   }
   interrupt(PRINTER);
@@ -204,6 +211,7 @@ PUBLIC void piaint()
 PRIVATE void outc(c)
 int c;
 {
+#if (MACHINE == ATARI)
   register char b;
   register int s;
 
@@ -225,6 +233,7 @@ int c;
   SOUND->sd_wdat = b;
 
   restore(s);
+#endif
 }
 
 #ifdef DEBOUT
@@ -236,11 +245,11 @@ int c;
 
   if (c == '\n')
 	prtc('\r');
-  if ((MFP->mf_gpip & IO_PBSY) == 0)
+  if (PRT_BUSY() == 0)
 	offline = 0;
   if (offline)
 	return;
-  for (l = 1000000; MFP->mf_gpip & IO_PBSY; )
+  for (l = 1000000; PRT_BUSY(); )
 	if (--l == 0) {
 		offline = 1;
 		return;

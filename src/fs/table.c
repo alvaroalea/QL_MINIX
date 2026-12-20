@@ -114,6 +114,8 @@ PUBLIC struct dmap dmap[] = {
 #if (MACHINE == QL)
     no_call,   rw_dev,      no_call,    FLOPPY,      /* 7 = /dev/fm0  */
     no_call,   rw_dev,      no_call,    FLOPPY,      /* 8 = /dev/qlctl */
+    no_call,   rw_dev,      no_call,    FLOPPY,      /* 9 = /dev/rtc  */
+    no_call,   rw_dev,      ql_close,   FLOPPY,      /* 10 = /dev/qdos */
 #endif
 };
 

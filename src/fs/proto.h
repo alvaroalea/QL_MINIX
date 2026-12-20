@@ -18,6 +18,7 @@ int dev_open();
 void no_call();
 void rw_dev();
 void rw_dev2();
+void ql_close();
 int tty_exit();
 void tty_open();
 

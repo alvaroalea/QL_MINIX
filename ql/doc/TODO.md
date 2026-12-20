@@ -23,6 +23,49 @@ sQLux** (Minerva 1.98 and the JS ROM); nothing has been tested on a real QL yet.
   16 blocks, `src/fs/buf.h`).
 - `tools/type.py` types `_ > < | " * ? : $` and capital letters.
 
+- `/dev/rtc` (major 9) and `qlrtc [-s|-w]`: the QL clock through `MT.RCLCK`/`MT.SCLCK`
+  (`qd_rtc_get/set` in `src/kernel/qlqdos.c`, shared by `/dev/rtc` and `init_clock`).
+  `init_clock` sets Minix' date from the QL clock at boot. The ST-only parts of
+  `clock.c` (MFP timer) are under `MACHINE == ATARI`.
+- `date` is built with `-O0` (`-O2` gave "Date: bad conversion", the `-mshort` miscompile below).
+
+- `/dev/qdos` (major 10) and `qdos` (`-d[lR]`, `-r`, `-w`): copy files between Minix and
+  QDOS through QDOS calls (`do_qdos` in `src/kernel/qlio.c`; `fs/device.c:ql_close`
+  tells the task when the last descriptor is closed, so a dying process does not leave
+  the channel open). Checked in sQLux with `flp1_`: directory, text, and a binary copy
+  identical to the original.
+
+## qdos: pending
+
+- Recursive listing (`-R`) is written but not tested: sQLux's `flp1_` has no
+  sub-directories. Check on a real `win1_`/SMSQ with sub-directories how QDOS names the
+  entries (it assumes `NAME_` opens the sub-directory).
+- Only one transfer at a time (a second `qdos` gets "cannot open").
+- No delete/rename/mkdir, no wildcards, no copy of QDOS file headers (type, dataspace,
+  dates): executable QDOS files are copied as plain data.
+- Direct sector access (reading a QDOS disk without QDOS, or a disk QDOS cannot mount)
+  is not needed for this and stays in step 5.
+- `mkminixfs.py` has no hard links, so `qdosdir`/`qdosread`/`qdoswrite` are not in the
+  images (`ln` them by hand). Could be added to `mkminixfs.py`.
+
+## Clock: keeping the time across reboots (later)
+
+`MT.SCLCK` only sets the QDOS clock. A Minerva MK I (the hardware) and a Gold
+Card do not keep it across a reboot, so `qlrtc -w` should also write the real RTC
+when there is one:
+- Minerva MK II (hardware RTC, I2C): detect it and write the time through I2C.
+- Gold Card / Super Gold Card: write the RTC registers (memory-mapped accesses).
+- Original ZX8302: the counter is written by `MT.SCLCK`; check whether it needs the
+  special write sequence when we bypass QDOS.
+- Probably a `qlrtc -w` option or a second `/dev/rtc` command, with a detection step
+  so nothing is written to hardware that is not there.
+
+## Other ST leftovers (decide)
+
+`src/kernel/clock.c` no longer touches the ST hardware on the QL, but other files
+still come from ST-Minix (`st*.c` names, `stclock/`, `stterm/`, `atari/`); see the
+`MACHINE == ATARI` / `MACHINE == QL` conditionals in `src/include/minix/config.h`.
+
 ## Step 5: direct sector access (next)
 
 ### /dev/fd0..fd3 (major 2), drives `flp1_`..`flp4_`

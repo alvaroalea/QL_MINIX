@@ -121,6 +121,28 @@ long job;
   return call(1, 0x08, job, 0L, -1L, 0L, 0L, &r);		/* MT.SUSJB */
 }
 
+/* The QDOS clock counts seconds since 1 Jan 1961; Unix time since 1 Jan 1970.
+ * 9 years with 2 leap days (1964, 1968): 3287 days. */
+#define QDOS_TO_UNIX	283996800UL
+
+long qd_rtc_get(t)
+long *t;
+{
+  struct qregs r;
+  long err = call(1, 0x13, 0L, 0L, 0L, 0L, 0L, &r);		/* MT.RCLCK */
+  unsigned long q = (unsigned long) r.d[1];
+
+  *t = (q < QDOS_TO_UNIX) ? 0L : (long) (q - QDOS_TO_UNIX);
+  return err;
+}
+
+long qd_rtc_set(t)
+long t;
+{
+  struct qregs r;
+  return call(1, 0x14, (long) ((unsigned long) t + QDOS_TO_UNIX), 0L, 0L, 0L, 0L, &r); /* MT.SCLCK */
+}
+
 int qd_keyrow(row)
 int row;
 {

@@ -29,6 +29,12 @@
 4. qdos* tools, serial, national keyboards.
 5. Hardware variants (SGC 68020), real-hardware testing.
 
+## References
+1. Atari ST port of Minix 1,5, forked in the repository from https://github.com/EmmanuelKasper/minix-st-1.5
+2. Original Minix 1.5 source code, available here: https://github.com/vatsalj17/unix-history-archive/tree/main/Minix1.5
+3. Macintosh port of Minix 1.5, available here: https://github.com/macminix/MacMinix
+4. Comodore Amiga port of Minix 1.5, not used but available here: https://aminet.net/misc/os/Minix_Amiga.tgz 
+
 ## Dev environment (verified 2026-12-17)
 - Toolchain: `~/qdos-gcc16/bin` (GCC 16.2, `qdos-gcc`). Link workaround until
   the libc.a index is fixed: `-Wl,-u,.GXLMUL -Wl,-u,__MT_IPCOM`.
@@ -244,7 +250,7 @@ Things to know:
   Include `<stdlib.h>`/`<string.h>` so the arguments are converted (this broke the first curses build: `newwin` got `malloc(0)`).
 - Objects are limited to 32767 bytes and the `brk` heap to about 32 KB (`MAX_PAGES` / `size_ok` in mm overflow 16 bits). Not changed (src/ untouched).
 - Minix `ctype.h` `tolower`/`toupper` macros use a global temporary: never two in one expression.
-- The Minix clock starts in 1970 (adventure's save-time check was adapted).
+- The Minix clock used to start in 1970 (adventure's save-time check was adapted); now `init_clock` (`src/kernel/clock.c`) takes the date from the QL clock, so it starts at the QDOS date.
 
 ## Non-blocking tty and 85-column console (2026-12-19)
 

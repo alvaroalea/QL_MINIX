@@ -25,3 +25,5 @@ dev/fm13   b 7 13 0600
 dev/fm14   b 7 14 0600
 dev/fm15   b 7 15 0600
 dev/qlctl c 8 0 0600
+dev/rtc   c 9 0 0644
+dev/qdos   c 10 0 0600

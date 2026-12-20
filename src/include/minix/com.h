@@ -59,6 +59,7 @@
 #	define DISK_WRITE  4	/* fcn code to DISK (must equal TTY_WRITE) */
 #	define DISK_IOCTL  5	/* fcn code for setting up RAM disk */
 #	define SCATTERED_IO 6	/* fcn code for multiple reads/writes */
+#	define DISK_CLOSE  8	/* QL: the last fd of a device was closed (see fs/device.c:ql_close) */
 #	define OPTIONAL_IO 16	/* modifier to DISK_* codes within vector */
 
 #define MEM               -4	/* /dev/ram, /dev/(k)mem and /dev/null class */
