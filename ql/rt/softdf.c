@@ -13,6 +13,31 @@ typedef unsigned long u32;
 typedef long s32;
 #endif
 
+#ifdef C68FP
+/* Entry points as c68 (Minix/QL) calls them: plain C functions, args pushed right to left,
+ * caller pops, double returned in d0/d1.  Names are at most 8 characters (a.out symbol length). */
+#define __adddf3 _dfadd
+#define __subdf3 _dfsub
+#define __muldf3 _dfmul
+#define __divdf3 _dfdiv
+#define __negdf2 _dfneg
+#define __floatsidf _dfltodf
+#define __floatunsidf _dfutodf
+#define __fixdfsi _dftol
+#define __fixunsdfsi _dftoul
+#define __extendsfdf2 _sftodf
+#define __truncdfsf2 _dftosf
+#define __addsf3 _sfadd
+#define __subsf3 _sfsub
+#define __mulsf3 _sfmul
+#define __divsf3 _sfdiv
+#define __negsf2 _sfneg
+#define __floatsisf _sfltosf
+#define __floatunsisf _sfutosf
+#define __fixsfsi _sftol
+#define __fixunssfsi _sftoul
+#endif
+
 typedef struct { u32 h, l; } P;		/* 64-bit unsigned value: h = bits 63..32, l = bits 31..0 */
 typedef union { double d; struct { u32 hi, lo; } w; } D;	/* big endian on the 68000 */
 #ifdef SOFTDF_TEST
@@ -227,7 +252,9 @@ int __ltdf2(double a, double b) { int c = dcmp(a, b); return c == 2 ? 1 : c; }
 int __ledf2(double a, double b) { int c = dcmp(a, b); return c == 2 ? 1 : c; }
 int __gtdf2(double a, double b) { int c = dcmp(a, b); return c == 2 ? -1 : c; }
 int __gedf2(double a, double b) { int c = dcmp(a, b); return c == 2 ? -1 : c; }
+#ifndef C68FP
 int __unorddf2(double a, double b) { return dcmp(a, b) == 2; }
+#endif
 
 static D fromu(u32 u, int s)
 {
@@ -324,6 +351,7 @@ float __floatsisf(s32 i) { return __truncdfsf2(__floatsidf(i)); }
 float __floatunsisf(u32 i) { return __truncdfsf2(__floatunsidf(i)); }
 s32 __fixsfsi(float a) { return __fixdfsi(X(a)); }
 u32 __fixunssfsi(float a) { return __fixunsdfsi(X(a)); }
+#ifndef C68FP
 int __eqsf2(float a, float b) { return __eqdf2(X(a), X(b)); }
 int __nesf2(float a, float b) { return __nedf2(X(a), X(b)); }
 int __ltsf2(float a, float b) { return __ltdf2(X(a), X(b)); }
@@ -331,6 +359,29 @@ int __lesf2(float a, float b) { return __ledf2(X(a), X(b)); }
 int __gtsf2(float a, float b) { return __gtdf2(X(a), X(b)); }
 int __gesf2(float a, float b) { return __gedf2(X(a), X(b)); }
 int __unordsf2(float a, float b) { return __unorddf2(X(a), X(b)); }
+#endif
+
+#ifdef C68FP
+/* (the double comparisons keep their gcc names: gcc compiled library code, math.c etc., calls them) */
+/* c68 passes the operands of a comparison by reference; c68fp.s turns the result into condition codes.
+ * Result: <0, 0, >0 for a<b, a==b, a>b (unordered counts as greater). */
+long _dfcmp(double *a, double *b) { int c = dcmp(*a, *b); return c == 2 ? 1 : c; }
+long _sfcmp(float *a, float *b) { double x = X(*a), y = X(*b); return _dfcmp(&x, &y); }
+/* post increment / decrement: by reference, returns the old value */
+double _dfinc(double *p) { double o = *p; *p = __adddf3(o, __floatsidf(1)); return o; }
+double _dfdec(double *p) { double o = *p; *p = __subdf3(o, __floatsidf(1)); return o; }
+float _sfinc(float *p) { float o = *p; *p = __addsf3(o, __floatsisf(1)); return o; }
+float _sfdec(float *p) { float o = *p; *p = __subsf3(o, __floatsisf(1)); return o; }
+/* op= : address first, then the value; result is the new value */
+double _asdfadd(double *p, double v) { return *p = __adddf3(*p, v); }
+double _asdfsub(double *p, double v) { return *p = __subdf3(*p, v); }
+double _asdfmul(double *p, double v) { return *p = __muldf3(*p, v); }
+double _asdfdiv(double *p, double v) { return *p = __divdf3(*p, v); }
+float _assfadd(float *p, float v) { return *p = __addsf3(*p, v); }
+float _assfsub(float *p, float v) { return *p = __subsf3(*p, v); }
+float _assfmul(float *p, float v) { return *p = __mulsf3(*p, v); }
+float _assfdiv(float *p, float v) { return *p = __divsf3(*p, v); }
+#endif
 
 #ifdef SOFTDF_TEST
 #include <stdio.h>

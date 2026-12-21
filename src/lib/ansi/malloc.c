@@ -87,7 +87,7 @@ unsigned size;
 #endif
 	for (prev = 0, p = _empty; p != 0; prev = p, p = NextFree(p)) {
 		next = NextSlot(p);
-		new = p + len;	/* easily overflows!! */
+		new = (char *) ((long) p + (long) len);	/* GCC -mshort: p + unsigned 16 bit len is movea.w (sign extends): blocks > 32 KB overlapped */	/* easily overflows!! */
 		if (new > next || new <= p) continue;	/* too small */
 		if (new + PTRSIZE < next) {	/* too big, so split */
 			/* + PTRSIZE avoids tiny slots on free list */
@@ -134,7 +134,7 @@ unsigned size;
 		break;
 	}
   }
-  new = old + len;		/* easily overflows!! */
+  new = (char *) ((long) old + (long) len);	/* idem */		/* easily overflows!! */
   /* Can we use the old, possibly extended slot? */
   if (new <= next && new >= old) {	/* it does fit */
 	if (new + PTRSIZE < next) {	/* too big, so split */

@@ -21,4 +21,6 @@ cp build/games/* $DEST/games/ 2>/dev/null || true
 [ -d build/games.lib ] && cp -r build/games.lib/. $DEST/games/lib/
 ./mkdict.sh $DEST/lib/dictionary || true	# word list for spell (needs the host's /usr/share/dict)
 [ -d usrlib ] && cp -r usrlib/. $DEST/lib/
+# native C compiler (build_devel.sh): /usr/include, /usr/lib/{crtso.o,libc.a,c68rt.o}
+[ -d build/devel ] && cp -r build/devel/. $DEST/
 [ -x ./mkman.py ] && ./mkman.py $DEST/man || true

@@ -13,3 +13,4 @@ __pycache__/
 *.o
 *.a
 *.elf
+ql/vasm/doc/

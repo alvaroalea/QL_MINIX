@@ -181,6 +181,24 @@ still come from ST-Minix (`st*.c` names, `stclock/`, `stterm/`, `atari/`); see t
   cache blocks are enough (about 19 are pinned with a 64 MB partition); measure
   the real performance.
 
+## Self-hosting: compile Minix on the QL itself (pending, 2026-12-21)
+
+State: `cc` (cpp -> c68 -> as68 -> ld) works inside Minix at 1024 KB, including floating point and big
+sources (ed.c, 41 KB: cpp and c68 OK; as68 + link of the full ed.c still to be confirmed, it takes over an hour
+in sQLux).  Missing to rebuild everything on the QL:
+- [ ] Confirm `cc -c ed.c` + `cc -o edx ed.o` end to end (as68/ld with 58 KB of .s), and time it.
+- [ ] `ar` (create/replace/list archives) in C for Minix; today `libc.a` is built on the PC with `tools/mkar.py`.
+- [ ] `make` for Minix (the tree has no Makefiles in use: `build*.sh` are host shell scripts).
+- [ ] Rebuild libc (`ql/lib` + `src/lib`) and some commands on the target and compare with the PC objects.
+- [ ] Kernel, mm, fs, init built on the target (they need gcc `-mshort`-like 16 bit int semantics from c68 `-int=16`,
+      check assembler files `qlmpx.s`, `qlsys.s`, `lgcc.s`, which use GNU `as` syntax: port to as68/vasm syntax).
+- [ ] Boot image on the QL: own `ld` with base address + flat binary + relocations, and `mkimage` in C
+      (replaces `tools/mkimage.py` + host ld/objcopy), plus the `qlboot` loader build.
+- [ ] 768 KB machines: c68 does not start (needs ~190 KB contiguous); split front/back end, `-Os`, `BLKLEN` 1 KB.
+- [ ] Speed: compiling in sQLux is very slow for big files; look for hot spots (profile c68).
+- [ ] Audit other code over 32 KB for gcc `-mshort` pointer truncation (kermit, sed, mined, compress, indent,
+      more, sz, fsck, kernel/system.c): `PD`/`PA` style casts, `read()`/`write()` in <= 16 KB pieces.
+
 ## Images and formats
 
 - `minix_720.img`: root of 480 blocks (`FLOPPYBLOCKS` in `rootcmds.sh`) with `FLOPPYCMDS` = `ROOTCMDS`
@@ -226,8 +244,13 @@ Known problems / to do:
   (`cdiff` + `diff` failed with 55 KB each).
 - `de`: ported (2026-12-19), works on `/dev/fmX`; built with `de_align.h` (struct tchars alignment, see DEVEL.md). `de -r` untested/limited. `mdb`: not ported yet, see `DE_MDB.md`.
 - `atari/`, `stclock/`, `stterm/`: Atari ST specific, still undecided (drop them).
-- `/usr/include`, `/usr/lib/libc.a` and `/usr/src`: not installed (there is no
-  compiler on the system yet).
+- Native C compiler (2026-12-20, see `TOOLCHAIN.md`): `cc` = cpp + c68 + as68 +
+  ld work inside Minix (`/usr/include`, `/usr/lib/{crtso.o,libc.a,c68rt.o}`
+  installed by `mkusr.sh` from `build_devel.sh`).  Floating point works in the
+  language (soft float, `rt/softdf.c`) and in libc (`%f`, strtod, atof,
+  vfprintf, `<math.h>`); missing: a libc built by `cc` itself (it is built on the host), `/usr/src` and a
+  `make` run that rebuilds the commands inside Minix, 8 character symbols,
+  RAM check on 640 KB machines (c68 needs about 250 KB free).
 - Only the commands built before the 2026-12-19 `malloc` fix were run with the old
   `free()`; everything was rebuilt, but a full regression run of every command
   has not been done.
@@ -239,3 +262,20 @@ Known problems / to do:
   `-O2` problem in `df`) still have to be added to `ql/doc/DEVEL.md`.
 - Project memory: device plan in
   `~/.claude/projects/-home-alvaro-src-QL-MINIX/memory/project_block_device_plan.md`.
+- Self hosting of the boot image (goal: build toolchain and Minix on the QL itself): `tools/mkimage.py`
+  (QMX3 image for `qlboot`) and `tools/mkexe.py` use the host GNU ld/objcopy.  Needed: own `ld` able to link at a
+  given base (`-T`/`-Ttext`) and write a flat binary + relocations, and a small `mkimage` in C (or sh + helper)
+  that joins kernel, mm, fs, init.  `qlboot` itself does not change.
+- c68 memory at RAMTOP 768 (2026-12-21; 289 KB free after boot, `update` 13 KB, `sh` 53 KB, `cc` 20 KB resident):
+  c68 = 128 KB text + 4 KB data + 13 KB bss + heap/stack.  Done: `out68k_q` (QMAC output) removed under `MINIX`
+  (-5 KB); `cc` is now a C program (`devel/cc.c`, `build_cc.sh`; the old script is `devel/cc.sh`) so the second
+  `sh` is gone; `C68MEM=bytes cc ...` runs a `chmem`ed copy of c68.  Measured: from the login `sh` c68 runs with
+  30000..60000 (hello), with 90000 it does not start; under `cc` even 45000 does not start (needs ~190 KB
+  contiguous, about 170 KB is free).  So 768 KB is NOT enough for c68 as it is; 1024 KB works (default 90000).
+  Big sources (ed.c, 41 KB) now go through cpp and c68 at 1024 KB: causes were `read()` >32 KB, malloc sign
+  extension (`src/lib/ansi/malloc.c`, 2 lines), 16 bit pointer differences/offsets (`PD`/`PA` in cccp.c) and
+  `%zd`; `cc` sizes the heap of cpp and c68 from the source size (see `TOOLCHAIN.md`).  Other sources over
+  32 KB in the tree (kermit, sed, mined, compress, indent, more, sz, fsck, kernel/system.c) and every command
+  built before the malloc fix keep the old libc until rebuilt (`build.sh`).
+  Next if 768 KB matters: split c68 into front/back end processes (~60 KB less code each, needs the expression
+  trees written to a file between passes), `-Os`, `BLKLEN` 4 KB -> 1 KB.

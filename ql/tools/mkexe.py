@@ -39,6 +39,9 @@ def main():
     with tempfile.TemporaryDirectory() as tmp:
         a, sa = link(args, 0, tmp)
         b, sb = link(args, 0x10000, tmp)
+        if os.environ.get("MKEXE_KEEP"):      # base 0 ELF with symbols, to map a crash pc to a function
+            import shutil
+            shutil.copy(os.path.join(tmp, "a0.elf"), out + ".elf")
     assert len(a) == len(b)
     etext, edata, end = sa["_etext"], sa["_edata"], sa["_end"]
     relocs = []
