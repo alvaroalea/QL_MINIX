@@ -3,6 +3,7 @@
 #include "screen.h"
 #include <mgr/mgr.h>
 #include <stdlib.h>
+#include <string.h>
 #include <stdio.h>
 /*}}}  */
 

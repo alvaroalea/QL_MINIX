@@ -31,6 +31,11 @@ BITMAP *bit_alloc(int wide, int high, DATA *data, unsigned char depth)
   result->color=0;
 
   size=bit_size(wide,high,depth);
+  if (size <= 0 && data == (DATA *) 0)	/* too big for the platform */
+  {
+    free(result);
+    return ((BITMAP *) 0);
+  }
 
   if (data != (DATA *) 0)
   {

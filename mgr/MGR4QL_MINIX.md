@@ -494,8 +494,28 @@ ticks. Plan: reutilizar/generalizar esa compat (moverla a `ql/lib` o enlazar
     `*--p = c; p++`, que gcc pliega a lo mismo) escribe en `p+65535`; usar un
     terminador explícito (`putkv(..., term)`).
 
+- **Fase 2: hecha (2026-12-22).** `mgr/src/src/libbitblit/ql/`: `ql.h`, `ql.c`
+  (`bit_initscreen` abre `/dev/vdu`; `MGRPLANES=g|r|gr` elige planos),
+  `bit_blit.c`, `bit_line.c`, `bit_point.c`, `bit_on.c`, `bit_bytescr.c`,
+  `bit_destroy.c`. Diseño: `DATA` = `unsigned short`; bitmaps en memoria de
+  1 bpp, MSB a la izquierda, filas a 16 bits; la pantalla se presenta como
+  profundidad 1 (stride 128, 2 bytes por grupo de 8 píxeles: verde, rojo).
+  Un único núcleo por bytes con `step` 1 (memoria) o 2 (pantalla), 16 funciones
+  generadas por macro (una por operación), recorte en `long`, solapamiento
+  (misma `data`) resuelto eligiendo dirección de filas/bytes. Fuente NULL =
+  unos. Escritura en ambos planos (`gr`) o en uno. Otros cambios compartidos:
+  `bit_alloc` rechaza tamaños > 32767; `seqbitmap/bit_load.c`/`bit_save.c`
+  (`<string.h>`) y `tools/fonttoc.c` (`<stdlib.h>`). `bit_point` cambia `>` por
+  `>=` en el límite. Herramientas `bitmaptoc`/`fonttoc` compilan en el host con
+  el mismo formato.
+  Pruebas: `ql/test_bitblit.sh [iter [semilla]]` (host, ASAN/UBSAN) y el mismo
+  `test_bitblit.c` en Minix (`ql/build_mgrlib.sh`, `build/bin/test_bitblit`):
+  modelo píxel a píxel, 16 operaciones, sub-bitmaps, recorte, solapamiento,
+  tres selecciones de planos, canarios de memoria; 6 mutaciones introducidas
+  a propósito son detectadas. `build/bin/blitdemo` dibuja en la pantalla real
+  (comprobado visualmente por captura). Pendiente de medir: velocidad de
+  `bit_blit` y scroll (fase 7 si hace falta ensamblador).
+
 ## 16. Siguiente paso
 
-Fase 1: `/dev/vdu` (`VDU_INFO`, `VDU_GRAPHICS`, `VDU_TEXT`, restauración al
-cerrar) y flag `vdu_gfx` en `src/kernel/qlvdu.c`, con un programa de prueba bajo
-sQLux.
+Fase 3: ratón QIMI (`qlmouse.c`, `/dev/mouse`, `MT.LXINT`, buffer circular, `FIONREAD`).
