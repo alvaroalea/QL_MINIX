@@ -310,7 +310,7 @@ imágenes. Diseño:
 | Pila/heap, libc, `mgrspawn` | 10–20 KB |
 | Total servidor con 4–6 ventanas | **~200 KB** |
 
-Con `RAMTOP` 768 puede ser justo para MGR + `sh` + un `vi`; sobre 1 MB es cómodo.
+Escalones objetivo: 640 KB (muy justo: pocas ventanas, sin cut&paste), 896 KB, 2048 KB y 4096 KB (ver §13).
 Reducir con: sin cut&paste, sin menús extendidos, pocas ventanas, fuentes bajo
 demanda. MGR ya tiene opciones de compilación para ello (`Configfile.m4`:
 `smallbanner`, `thinborder`, `extendedmenus`, `hotkeys`, `cutpaste`, `movie`).
@@ -372,31 +372,130 @@ paralelo y probar sin MGR); la 5 las junta.
 | Dependencias de licencia: MGR es © Bellcore (no se puede vender), COPYRIGHT en el repo | Mantener `mgr/COPYRIGHT` y las cabeceras; no mezclar con la parte propia que no se pueda; avisar en el README. |
 | Código de MGR para Linux asume POSIX (`select`, `sigaction`...) | Capa compat + parches mínimos aislados en `ql/mgr/patches/`. |
 
-## 13. Decisiones que necesito de ti antes de empezar
+## 13. Decisiones tomadas (2026-12-22)
 
-1. **¿Autorizas cambios en `src/kernel` y `src/fs/table.c`?** (ptys en `tty.c`,
-   `/dev/vdu` y `/dev/mouse` en `qlio.c`, majors nuevos en `dmap`, `FIONREAD` en tty).
-   Son añadidos, no arreglos; por tu regla, pregunto antes. Alternativa: ptys y
-   demás como módulo aparte en `ql/` (más código, ningún cambio en `src/`).
-2. **Formato de pantalla fase 1**: ¿mono "blanco" (ambos planos), mono "verde"
-   (un plano, el doble de rápido) o configurable? Propuesta: configurable, por
-   defecto ambos planos.
-3. **`select()`**: ¿shim en libc de entrada (propuesta) o syscall en MM/FS?
-4. **¿`mgr/` se queda intacto y los cambios van en `ql/mgr/patches`** (propuesta),
-   o prefieres editar `mgr/` directamente?
-5. **Número de ventanas máximo** (propuesta 8) y **RAM objetivo** (768 KB o
-   1 MB). Esto decide qué se recorta.
-6. **Interrupción de la QIMI**: ¿tienes a mano la documentación de `MT.LXINT` o
-   el código de algún driver QIMI? Si no, la fase 3 empieza con un prototipo
-   aislado en `ql/phase2`.
-7. **Fuentes iniciales**: propuesta = `apeaus-8x8`, `cp850-8x8`, `courier-7x10`,
-   `vga-rom-8x8` + una 6x8 propia generada desde `qlfnt6.c`.
-8. Hardware de prueba real: ¿QL con QIMI + Gold Card / SGC / Minerva? (determina
-   qué probar fuera de sQLux).
+- Se pueden modificar **tanto `src/` como `mgr/`**; **nada de parches**: se edita
+  directamente (se ignora `ql/mgr/patches/` y todo lo dicho sobre parches más
+  arriba). Código nuevo propio de QL en `ql/mgr/` o en `src/kernel` según toque.
+- Escalones de RAM objetivo: **640 KB, 896 KB, 2048 KB y 4096 KB**. A 640 KB
+  habrá que recortar (pocas ventanas/fuentes, sin cut&paste); cada escalón superior
+  puede activar más opciones. Se mide en cada escalón (`RAMTOP`).
+- **8 ventanas** como máximo (`MAXWIN 8`).
+- Pruebas **solo en el emulador (sQLux bajo MCP)**, se asume equivalente al
+  hardware real (incluida la QIMI: `mouse_move`/`mouse_buttons` del MCP).
+- Pendientes de decidir sobre la marcha (propuesta entre paréntesis): formato de
+  pantalla fase 1 (ambos planos, `MGRPLANES` configurable), `select()` (shim en
+  libc primero), fuentes iniciales (`apeaus-8x8`, `cp850-8x8`, `courier-7x10`,
+  `vga-rom-8x8` + una 6x8 propia).
 
-## 14. Siguiente paso concreto
+## 14. Resultados de la fase 0 (inventario, 2026-12-22)
 
-Si das el visto bueno al punto 1 y 4, empiezo por la **fase 0** (inventario de
-dependencias y de errores de compilación con `-mshort`, unas horas) y por la
-**fase 1** (`/dev/vdu` + apagado de la consola, que es pequeña y desbloquea todo
-lo gráfico).
+Método: `m68k-linux-gnu-gcc -m68000 -mshort -std=gnu89 -nostdinc -U__STDC__
+-I src/include -I mgr/usr/include -D_MINIX -D_POSIX_SOURCE` (mismos flags que
+`ql/build_cmds.sh`) sobre los 46 `.c` del servidor, `libbitblit/{bitmap,sunmono,
+blit}` y `libmgr`, con cabeceras "stub" solo para el estudio (en el scratchpad).
+Es solo análisis; no se ha modificado nada.
+
+### 14.1 Cabeceras que faltan en `src/include`
+
+| Cabecera | Usos | Qué hacer |
+|---|---|---|
+| `sys/time.h` | 13 | crear: `struct timeval`, `fd_set`+`FD_*`, `select`, `gettimeofday`, `itimerval` |
+| `sys/ioctl.h` | 6 | crear (incluir `sgtty.h`/`termios.h`) |
+| `sys/file.h` | 3 | crear (`O_*`, `FNDELAY` → `fcntl.h`) |
+| `malloc.h`, `getopt.h` | 2+2 | crear (reexportan `stdlib.h`/`unistd.h`) |
+| `sys/signal.h`, `sys/resource.h`, `sys/param.h`, `sys/mman.h`, `sysexits.h`, `poll.h`, `netdb.h` | 1 c/u | quitar el `#include` en `mgr/` o stub (solo en rutas Linux/FreeBSD/copyright/login) |
+| `sundev/*`, `sun/fbio.h`, `pixrect/*` | 2/1/1 | solo libbitblit sunmono/pixrect: no se usan |
+
+Otros fallos al compilar: `NSIG` no definido (`getshell.c`, y `mgr.c` define
+`NSIG 32` a mano), `EWOULDBLOCK`, `O_NDELAY` (usar `O_NONBLOCK`), `OXTABS`,
+`c_line` en `struct termios`, `ut_host` en `struct utmp`, `abs`/`abort` sin
+`stdlib.h`, y choque de macros `ECHO`/`Bxxx`/`NULL` entre `sgtty.h` y `termios.h`
+(ambos incluidos). `proto.h` redeclara `ioctl`, `fprintf`, `fread`... y choca con
+los prototipos de Minix (hay que quitar la sección `#ifndef __FreeBSD__`).
+
+### 14.2 Funciones que faltan en la libc de Minix/QL
+
+| Función | Usada en | Solución |
+|---|---|---|
+| `select`, `gettimeofday`, `usleep` | mgr.c, mouse_get.c, libmgr | shim (§7.2) |
+| `tcgetattr`, `tcsetattr`, `cfsetispeed/ospeed` | set_mode.c, mouse.c, libmgr | Minix 1.5 solo tiene los prototipos: implementar sobre `TIOCGETP/SETP` (ioctl sgtty) o reescribir `set_mode.c` con sgtty |
+| `waitpid`, `wait3`, `WNOHANG` | mgr.c, destroy.c, popen.c | `WNOHANG` está definido pero MM no lo implementa (solo `wait`): hacer `wait` bloqueante desde el lanzador `mgrspawn` o añadir `WNOHANG` a MM |
+| `setsid`, `killpg`, `setreuid`, `setregid`, `fchmod`, `fchown`, `getdtablesize`, `gethostname`, `strcasecmp`, `setitimer`, `sigprocmask`, `crypt` | getshell.c, destroy.c, subs.c, kbd.c, popen.c, mouse.c, get_info.c | stubs/equivalentes en `ql/mgr/compat` (`setitimer` → `alarm`, `killpg` → `kill(-pgrp)`/`kill`, el resto no-op) |
+| utmp (`setutent`, `pututline`...) | utmp.c | `-DWHO` fuera (sin utmp) |
+
+**No hay `SIGCHLD`** (signal.h lo define como 17 pero `_NSIG` es 16 y MM no lo
+envía), así que el servidor tiene que detectar el fin de una ventana por EOF/EIO
+del pty (§7, §8).
+
+### 14.3 Ficheros generados por el build original
+
+`icon_server.h/.c` (de `usr/icon/server/*` con `tools/bitmaptoc`), `default_font.h`
+(`tools/fonttoc`, fuente por defecto `gacha-8x16`: **cambiar a una 8x8**) y
+`version.h`. Se generan en el host (`tools/` compila en Linux) y se añaden al build.
+Faltaba también `mouse_arrow`/`mouse_cup`/`mouse_box`/`mouse_bull` que salen de
+esos iconos.
+
+### 14.4 Riesgos de 16 bits (`-mshort`) detectados
+
+- `bit_alloc` guarda `size = bit_size(...)` en `int`: un bitmap 1 bpp de 512×256 son
+  16 KB (cabe), pero con `depth` 2 serían 32 KB (**desbordaría** el límite de
+  32767): al llegar al color (fase 9) `bit_size`/`bit_alloc` pasan a `long`.
+- `DATA` en sunmono es `unsigned long` (`LOGBITS 5`): para la pantalla QL (byte
+  = 8 píxeles por plano) hay que definir `DATA` y `LOGBITS` nuevos (probable
+  `unsigned char`/`short` con `LOGBITS 3`/`4`) y revisar `bit_blit.C` (520 líneas,
+  plantillas con `BITS`).
+- `put_window.c`: `malloc(W(esc)[cnt]+1)` y otros con `int`: valores < 32 KB,
+  sin problema; no se encontraron `shift`/overflow constantes con
+  `-Wall -Woverflow` (solo avisos de signo de punteros).
+- `MAXWIN` 24 → 8; `MAXBUF`/`MAXSHELL` (buffers por ventana) a revisar para RAM.
+- Compilan sin errores propios (solo por cabeceras que faltan): `libbitblit/bitmap`,
+  todo `libmgr` salvo `hfont.c` (`HFONTDIR`), `m_bitc_send.c` (`_IOFBF`) y
+  `m_getevent.c` (`fd_set`).
+
+### 14.5 Conclusión de la fase 0
+
+No hay bloqueos nuevos. La parte de compilación es **pequeña**: unas 8 cabeceras
+nuevas, ~20 funciones de compatibilidad (la mayoría stubs), regenerar los iconos y
+la fuente por defecto, y limpiar `proto.h`/`mgr.c`. Lo costoso sigue siendo lo
+previsto: ptys + `select` (fase 4), `libbitblit/ql` (fase 2), ratón (fase 3).
+Lo único nuevo es que **MM no tiene `SIGCHLD` ni `WNOHANG`** y la libc **no tiene
+termios real** (hay que implementarlo sobre sgtty, o tocar `set_mode.c`), lo que
+añade un par de tareas a la fase 4/5.
+
+### 14.6 Corrección tras revisar el resto del repositorio
+
+`src/include` no es todo lo que hay: **`ql/games/compat/`** (port de BSDGames) ya
+implementa casi toda la capa de compatibilidad de §14.1/§14.2: `sys/ioctl.h`,
+`sys/time.h`, `sys/file.h`, `poll.h`, `gettimeofday` (resolución 1/50 s), `usleep`,
+`poll()` sobre stdin, `waitpid`, `tcgetattr/tcsetattr/cf*speed`, `strcasecmp`,
+`setreuid/setregid`, `strdup`, `uname`... y `libgames.a` (`build_games.sh`). El
+cambio 64/85 columnas **no** usa ioctl: es la secuencia `ESC [ ? 3 h/l` (comando
+`cols`). El RTC (`/dev/rtc`) no aporta `gettimeofday` hoy, que sigue basado en
+ticks. Plan: reutilizar/generalizar esa compat (moverla a `ql/lib` o enlazar
+`libgames.a`) en lugar de escribir otra; falta solo `select`, `setitimer`,
+`killpg`, `setsid` y `WNOHANG`/`SIGCHLD` real.
+
+## 15. Estado de las fases
+
+- **Fase 0**: hecha (§14).
+- **Fase 1: hecha (2026-12-22).** `/dev/vdu` (major 11, `qlio.c`; `dmap` y `nodes.txt`)
+  con protocolo de texto como `qlctl`/`rtc`, no ioctl (FS solo enruta ioctl a
+  ttys): lectura = `row= col= base= stride= width= height= planes= mode= gfx=`,
+  escritura `graphics`/`text`. `vdu_gfx` en `qlvdu.c`: `out_char`/`vducursor` no
+  dibujan; al volver se borra la pantalla y el cursor de texto vuelve donde
+  estaba. Restauración automática al cerrar el último descriptor
+  (`ql_close` → `do_close`) y en `panic()`. Probado en sQLux con `vdutest` y
+  `vdutest die` (el proceso termina sin restaurar): el patrón se dibuja
+  directamente en `0x20000` sin interferencia de la consola y la consola
+  vuelve sola. Nota: la salida descartada en modo gráfico se pierde (no hay
+  anillo de mensajes).
+  - Trampa `-mshort` encontrada en mi propio código del kernel: `p[-1]` (y
+    `*--p = c; p++`, que gcc pliega a lo mismo) escribe en `p+65535`; usar un
+    terminador explícito (`putkv(..., term)`).
+
+## 16. Siguiente paso
+
+Fase 1: `/dev/vdu` (`VDU_INFO`, `VDU_GRAPHICS`, `VDU_TEXT`, restauración al
+cerrar) y flag `vdu_gfx` en `src/kernel/qlvdu.c`, con un programa de prueba bajo
+sQLux.

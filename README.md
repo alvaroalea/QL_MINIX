@@ -54,6 +54,7 @@ on `/usr` if it is mapped.
 | `/dev/qlctl` | char | 8 | working | text control of the fm mappings: reading lists them, writing `fmN NAME` maps and `fmN` unmaps. Used by `fmap`. |
 | `/dev/rtc` | char | 9 | working | the QL clock (QDOS `MT.RCLCK`/`MT.SCLCK`): reading gives the time as decimal Unix seconds, writing sets it. Used by `qlrtc`. |
 | `/dev/qdos` | char | 10 | working | QDOS files through QDOS calls (one channel at a time, closed when the descriptor is closed): write `r NAME`, `w NAME` or `d NAME` to open, then read/write the data (a directory reads as raw 64-byte QDOS headers). Used by `qdos`. |
+| `/dev/vdu` | char | 11 | working | the screen for graphics programs (MGR): reading gives `row= col= base= stride= width= height= planes= mode= gfx=` (decimal; the QL screen is plain RAM at `base`, 512x256, 2 bit planes interleaved by bytes); writing `graphics` switches the text console off and clears the screen, `text` brings it back. The console is restored by itself when the last descriptor is closed (also if the process dies) and on a kernel panic. Test: `vdutest [die]`. |
 | `/dev/fd0`..`fd3` | block | 2 | planned | whole floppy `flp1_`..`flp4_` (`*D2D`), 720K preset: 80 cyl, 2 heads, 9 sectors; read-only until geometry is set |
 | `/dev/sd0`..`sd7` | block | 3 | planned | QubIDE/hard-disk partitions `win1_`..`win8_` (`*W`) with a geometry utility |
 

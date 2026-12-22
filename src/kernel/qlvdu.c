@@ -64,6 +64,11 @@ PRIVATE struct vduinfo {
 
 #define NCOL		(vduinfo.ncol)
 
+/* Graphics mode (/dev/vdu): a user process (MGR) owns the screen.  The text
+ * console keeps its state (cursor, mode) but stops drawing: everything sent to it
+ * is discarded until vdugfx(0) repaints an empty screen. */
+PUBLIC int vdu_gfx;
+
 extern unsigned char font6[];
 
 /*===========================================================================*
@@ -216,6 +221,8 @@ register c;			/* character to be output */
 {
   register struct vduinfo *v = &vduinfo;
 
+  if (vdu_gfx)
+	return;
   if (c == 0x7F)
 	return;
   if ((c & 0140) == 0) {
@@ -740,6 +747,8 @@ int	onoff;
   register nl;
   register struct vduinfo *v = &vduinfo;
 
+  if (vdu_gfx)
+	return;
   if (v->cw == 6) {
 	blit6((unsigned char *)v->curs, v->curc, (unsigned char *)0, 3);
 	return;
@@ -766,6 +775,43 @@ int cw;
   v->crow = v->ccol = 0;
   moveto(0, 0);
   clrarea(0, 0, v->nrow-1, NCOL-1);
+}
+
+/*===========================================================================*
+ *				vdugfx					     *
+ *===========================================================================*/
+/*
+ * Give the screen to a graphics program (on = 1) or take it back (on = 0).
+ * Going to graphics removes the text cursor and clears the screen; coming back
+ * clears it again and puts the text cursor where it was.
+ */
+PUBLIC int vducur()
+{
+  return(vduinfo.crow * 256 + vduinfo.ccol);
+}
+
+PUBLIC void vdugfx(on)
+int on;
+{
+  register struct vduinfo *v = &vduinfo;
+  int r, c;
+
+  if (on) {
+	if (vdu_gfx) return;
+	vducursor(0);
+	vdu_gfx = 1;
+	*(volatile unsigned char *)0x18063L = 0;	/* mode 4, screen 0 */
+	clrarea(0, 0, v->nrow-1, NCOL-1);	/* these do not look at vdu_gfx */
+  } else {
+	if (!vdu_gfx) return;
+	vdu_gfx = 0;
+	*(volatile unsigned char *)0x18063L = 0;
+	r = v->crow; c = v->ccol;
+	v->next = 0;			/* drop a half received escape sequence */
+	vdumode(v->cw);			/* clears the screen */
+	moveto(r, c);
+	vducursor(1);
+  }
 }
 
 PUBLIC void vduinit()

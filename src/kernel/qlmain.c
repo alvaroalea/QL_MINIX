@@ -231,6 +231,7 @@ int n;
  * kind of stuck. 
  */
 
+  vdugfx(0);			/* a graphics program must not hide the reason */
   if (*s != 0) {
 	printf("\nKernel panic: %s",s); 
 	if (n != NO_NUM) printf(" %d", n);

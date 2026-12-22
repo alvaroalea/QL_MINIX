@@ -39,6 +39,10 @@
 #define MAJ_CTL		   8	/* major of the control device /dev/qlctl */
 #define MAJ_RTC		   9	/* major of /dev/rtc: the QL clock as decimal Unix seconds */
 #define MAJ_QDOS	  10	/* major of /dev/qdos: QDOS files, see do_qdos */
+#define MAJ_VDU	  11	/* major of /dev/vdu: screen ownership for graphics programs, see do_vdu */
+extern int vdu_gfx;
+extern int vducur();
+extern int vducur();			/* qlvdu.c */
 #define CTL_CMDLEN	 120
 #define SECTOR		 512
 
@@ -75,6 +79,8 @@ FORWARD int do_rdwt();
 FORWARD int do_ctl();
 FORWARD int do_rtc();
 FORWARD int do_qdos();
+FORWARD int do_vdu();
+FORWARD int do_close();
 FORWARD void rs_open();
 FORWARD void kbd_key();
 FORWARD void qcat();
@@ -116,7 +122,7 @@ PUBLIC void floppy_task()
 	    case DISK_READ:
 	    case DISK_WRITE:	r = do_rdwt(&mess);		break;
 	    case SCATTERED_IO:	r = do_vrdwt(&mess, do_rdwt);	break;
-	    case DISK_CLOSE:	r = do_qdos(&mess);		break;
+	    case DISK_CLOSE:	r = do_close(&mess);		break;
 	    default:		r = EINVAL;			break;
 	}
 	mess.m_type = TASK_REPLY;
@@ -132,6 +138,13 @@ char *s;
   int n = 0;
   while (*s++) n++;
   return(n);
+}
+
+PRIVATE int strcmp_(a, b)
+char *a, *b;
+{
+  while (*a && *a == *b) { a++; b++; }
+  return(*a - *b);
 }
 
 PRIVATE void qcat(d, a, b)
@@ -314,6 +327,93 @@ register message *mp;
 }
 
 /*===========================================================================*
+ *				do_vdu					     *
+ *===========================================================================*/
+/* /dev/vdu: the screen, for graphics programs (MGR).  The framebuffer is plain
+ * RAM that a user process can reach directly (no MMU), so this device only says
+ * where it is and switches the text console off and on.
+ *   read:   "base=B stride=S width=W height=H planes=P mode=M gfx=G\n" (decimal);
+ *           the QL mode 4 screen is 512x256, S bytes per line, a group of 8 pixels
+ *           is a word: green plane byte, red plane byte.  G is 1 while graphics are on.
+ *   write:  "graphics" gives the screen to the program (the console stops
+ *           drawing and the screen is cleared), "text" gives it back.
+ * The console is restored by itself when the last descriptor of /dev/vdu is
+ * closed (also when the process dies), see do_close. */
+PRIVATE char *putnum(p, n)
+char *p;
+long n;
+{
+  char d[12];
+  int i = 0;
+
+  do { d[i++] = '0' + (int) (n % 10); n /= 10; } while (n > 0);
+  while (i > 0) *p++ = d[--i];
+  return(p);
+}
+
+PRIVATE char *putkv(p, key, n, term)
+char *p, *key;
+long n;
+char term;
+{
+  while (*key) *p++ = *key++;
+  p = putnum(p, n);
+  *p++ = term;
+  return(p);
+}
+
+PRIVATE int do_vdu(mp)
+register message *mp;
+{
+  char buf[120], cmd[16], *p;
+  register struct proc *rp;
+  phys_bytes user;
+  int len;
+
+  if ((mp->DEVICE & 0xFF) != 0) return(ENXIO);
+  if (mp->COUNT <= 0) return(0);
+  rp = proc_addr(mp->PROC_NR);
+  user = umap(rp, D, (vir_bytes) mp->ADDRESS, (vir_bytes) mp->COUNT);
+  if (user == 0) return(EINVAL);
+
+  if (mp->m_type == DISK_READ) {
+	p = buf;
+	p = putkv(p, "row=", (long) (vducur() >> 8), ' ');
+	p = putkv(p, "col=", (long) (vducur() & 255), ' ');
+	p = putkv(p, "base=", 0x20000L, ' ');
+	p = putkv(p, "stride=", 128L, ' ');
+	p = putkv(p, "width=", 512L, ' ');
+	p = putkv(p, "height=", 256L, ' ');
+	p = putkv(p, "planes=", 2L, ' ');
+	p = putkv(p, "mode=", 4L, ' ');
+	p = putkv(p, "gfx=", (long) vdu_gfx, '\n');
+	return(text_read(mp, buf, (int) (p - buf), user));
+  }
+
+  len = mp->COUNT;
+  if (len > sizeof(cmd) - 1) return(EINVAL);
+  phys_copy(user, (phys_bytes) cmd, (phys_bytes) len);
+  cmd[len] = 0;
+  while (len > 0 && (cmd[len - 1] == '\n' || cmd[len - 1] == ' ' || cmd[len - 1] == '\r'))
+	cmd[--len] = 0;
+  if (strcmp_(cmd, "graphics") == 0) vdugfx(1);
+  else if (strcmp_(cmd, "text") == 0) vdugfx(0);
+  else return(EINVAL);
+  return(mp->COUNT);
+}
+
+/*===========================================================================*
+ *				do_close				     *
+ *===========================================================================*/
+PRIVATE int do_close(mp)
+register message *mp;
+{
+/* The last descriptor of a device that keeps state has been closed. */
+  if (((mp->DEVICE >> 8) & 0xFF) == MAJ_VDU) { vdugfx(0); return(OK); }
+  return(do_qdos(mp));
+}
+
+/*===========================================================================*
  *				do_qdos					     *
  *===========================================================================*/
 /* /dev/qdos: move files between Minix and QDOS file systems (qdos, qdosdir,
@@ -451,6 +551,7 @@ register message *mp;
   if (((mp->DEVICE >> 8) & 0xFF) == MAJ_CTL) return(do_ctl(mp));
   if (((mp->DEVICE >> 8) & 0xFF) == MAJ_RTC) return(do_rtc(mp));
   if (((mp->DEVICE >> 8) & 0xFF) == MAJ_QDOS) return(do_qdos(mp));
+  if (((mp->DEVICE >> 8) & 0xFF) == MAJ_VDU) return(do_vdu(mp));
   if (((mp->DEVICE >> 8) & 0xFF) != MAJ_FM) return(ENXIO);
   drive = mp->DEVICE & 0xFF;
 #ifdef QLIO_NODISK

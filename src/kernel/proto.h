@@ -278,6 +278,7 @@ void unshadow();
 void flush();
 void out_char();
 void vducursor();
+void vdugfx();
 void vduinit();
 
 /* copy68k.s */
