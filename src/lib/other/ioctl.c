@@ -66,6 +66,12 @@ struct sgttyb *argp;
 	_M.TTY_FLAGS = (int /* kludge */) argp;
 	return callx(FS, IOCTL);
 
+     case FIONREAD:
+	_M.TTY_FLAGS = 0;
+	n = callx(FS, IOCTL);
+	if (n >= 0) *((int *) argp) = (int) _M.TTY_FLAGS;
+	return(n);
+
      default:
 	n = -1;
 	errno = -(EINVAL);

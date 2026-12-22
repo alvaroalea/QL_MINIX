@@ -50,6 +50,7 @@ struct tchars {
 #define TIOCGETC (('t'<<8) | 18)
 #define TIOCSETC (('t'<<8) | 17)
 #define TIOCFLUSH (('t'<<8) | 16)
+#define FIONREAD (('f'<<8) | 127)	/* QL: bytes that can be read without waiting (ttys, ptys, /dev/mouse) */
 
 /* Things Minix supports but not properly */
 /* the divide-by-100 encoding ain't too hot */

@@ -11,6 +11,14 @@
 #else
 #define	NR_RS_LINES	   1	/* how many rs232 terminals can system handle*/
 #endif
+#if (MACHINE == QL)
+#define NR_PTYS		   8	/* pseudo terminals: slave = tty line PTY0+i, master = minor PTY_MASTER+i */
+#define PTY0		(NR_CONS+NR_RS_LINES)
+#define PTY_MASTER	  32	/* minor of master 0 (major 13); slaves are /dev/ttypN, minors 3.. of major 4 */
+#define MAJ_PTYM	  13
+#else
+#define NR_PTYS		   0
+#endif
 #define TTY_IN_BYTES    1000	/* input queue size */
 #define TTY_RAM_WORDS    320	/* ram buffer size */
 #define TTY_BUF_SIZE     256	/* unit for copying to/from queues */
@@ -145,7 +153,7 @@ EXTERN struct tty_struct {
   /* Miscellaneous. */
   int tty_ioport;		/* I/O port number for this terminal */
 
-} tty_struct[NR_CONS+NR_RS_LINES];
+} tty_struct[NR_CONS+NR_RS_LINES+NR_PTYS];
 
 
 /* Values for the fields. */

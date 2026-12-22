@@ -29,6 +29,7 @@ extern void mm_exit();
 
 /* getset.c */
 extern int do_getset();
+extern int do_setsid();
 
 /* main.c */
 extern int do_brk2();

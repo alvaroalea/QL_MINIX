@@ -70,6 +70,17 @@ PRIVATE void do_write();
 PRIVATE void do_ioctl();
 PRIVATE void do_setpgrp();
 PRIVATE void do_cancel();
+#if (MACHINE == QL)
+PRIVATE void init_pty();
+PRIVATE void pty_master();
+PRIVATE void pty_close();
+PRIVATE void pty_service();
+PRIVATE void pty_emit();
+PRIVATE void pty_start();
+PRIVATE int tty_nread();
+PRIVATE int pty_eof();
+#define IS_PTY(tp)	((tp) >= &tty_struct[PTY0] && (tp) < &tty_struct[PTY0 + NR_PTYS])
+#endif
 
 /*===========================================================================*
  *				tty_task				     *
@@ -84,8 +95,18 @@ PUBLIC void tty_task()
   output_done = 0;
   tty_init();			/* initialize */
   init_rs232();
+#if (MACHINE == QL)
+  init_pty();
+#endif
   while (TRUE) {
 	receive(ANY, &tty_mess);
+#if (MACHINE == QL)
+	if (tty_mess.m_type == DISK_CLOSE) { pty_close(&tty_mess); continue; }
+	if (tty_mess.m_type != HARD_INT && tty_mess.TTY_LINE >= PTY_MASTER) {
+		pty_master(&tty_mess);
+		continue;
+	}
+#endif
 	tp = &tty_struct[tty_mess.TTY_LINE];
 	switch(tty_mess.m_type) {
 	    case HARD_INT:	do_int();			break;
@@ -137,6 +158,9 @@ PRIVATE void do_int()
  * for on each interrupt.
  */
 
+#if (MACHINE == QL)
+  pty_service();		/* deferred pty events (they send REVIVEs: only from here) */
+#endif
   /* First check to see if any RS232 lines have completed. */
   if (output_done > 0) {
 	/* If a message is sent to FS for RS232 done, don't process any input
@@ -428,6 +452,12 @@ register char c;		/* character to echo */
   if ( (tp->tty_mode & ECHO) == 0) return;	/* if no echoing, don't echo */
 /* MARKER is meaningful only in cooked mode */
   if (c != MARKER || tp->tty_mode & (CBREAK | RAW)) {
+#if (MACHINE == QL)
+	if (IS_PTY(tp)) {
+		pty_emit(tp, c);	/* echo to the master side */
+		return;
+	}
+#endif
 	if (tp - tty_struct < NR_CONS)
 	{
 #if (CHIP == M68000)
@@ -499,6 +529,13 @@ message *m_ptr;			/* pointer to message sent to the task */
   if (code == SUSPEND && m_ptr->TTY_FLAGS != 0) {
 	tp->tty_inleft = 0;
 	code = EAGAIN;
+  }
+#endif
+
+#if (MACHINE == QL)
+  if (code == SUSPEND && IS_PTY(tp) && pty_eof(tp)) {	/* master gone: EOF */
+	tp->tty_inleft = 0;
+	code = 0;
   }
 #endif
 
@@ -654,6 +691,19 @@ message *m_ptr;			/* pointer to message sent to the task */
   if (m_ptr->TTY_LINE != 0) {
 	caller = (int) tp->tty_outproc;
 	replyee = (int) tp->tty_otcaller;
+#if (MACHINE == QL)
+	if (IS_PTY(tp)) {
+		if (tp->tty_outleft == 0) {	/* all of it fitted: no need to suspend */
+			tp->tty_waiting = NOT_WAITING;
+			(proc_addr(caller))->p_physio = 0;
+			tty_reply(TASK_REPLY, replyee, caller, tp->tty_cum, 0L, 0L);
+		} else {
+			tty_reply(TASK_REPLY, replyee, caller, SUSPEND, 0L, 0L);
+		}
+		interrupt(TTY);		/* wake the master side (pty_service) */
+		return;
+	}
+#endif
 	tty_reply(TASK_REPLY, replyee, caller, SUSPEND, 0L, 0L);
   }
 }
@@ -682,7 +732,7 @@ message *m_ptr;			/* pointer to message sent to task */
 	tp->tty_mode  = (int) m_ptr->TTY_FLAGS;	/* mode word */
 	speed = (m_ptr->TTY_SPEK >> 16) & 0xFFFF;
 	if (speed != 0) tp->tty_speed = speed;
-	if (tp-tty_struct >= NR_CONS)
+	if (tp-tty_struct >= NR_CONS && tp-tty_struct < NR_CONS+NR_RS_LINES)
 		set_uart((int)(tp - tty_struct), tp->tty_mode, tp->tty_speed);
 	break;
 
@@ -713,6 +763,12 @@ message *m_ptr;			/* pointer to message sent to task */
 	erki  = (intr << 24) | (quit << 16) | (xon << 8) | (xoff << 0);
 	flags = (eof <<8);
 	break;
+
+#if (MACHINE == QL)
+     case FIONREAD:
+	flags = (long) tty_nread(tp);
+	break;
+#endif
 
      case TIOCFLUSH:
 	/* quick hack for kermit */
@@ -819,6 +875,353 @@ int sig;			/* SIGINT, SIGQUIT, or SIGKILL */
   tp->tty_intail = tp->tty_inqueue;
   tp->tty_incount = 0;
   tp->tty_lfct = 0;
-  if (tp >= &tty_struct[NR_CONS]) rs_sig(tp);	/* RS232 only */
+  if (tp >= &tty_struct[NR_CONS] && tp < &tty_struct[NR_CONS+NR_RS_LINES]) rs_sig(tp);	/* RS232 only */
   if (tp->tty_pgrp) cause_sig(tp->tty_pgrp, sig);
 }
+
+
+#if (MACHINE == QL)
+/*===========================================================================*
+ *				pseudo terminals			     *
+ *===========================================================================*/
+/* A pty is a pair: the slave is an ordinary tty line (tty_struct[PTY0+i],
+ * /dev/ttypN, major 4) with the usual line discipline; the master (/dev/ptypN,
+ * major 13, minor PTY_MASTER+i) is what a terminal emulator (MGR) holds.
+ *   slave output (write, echo)  -> pt_q ring -> master read
+ *   master write -> pt_in ring -> in_char() of the slave -> slave read
+ * Rule: a message to FS that is not the reply to the request being served
+ * (REVIVE) must only be sent while the task is idle (HARD_INT), otherwise FS,
+ * waiting for its reply, takes it for the reply.  So requests only move data
+ * and call interrupt(TTY); pty_service() does the wake-ups.
+ * The master cannot tell the slave was opened (no open hook), so the state is
+ * reset when the master is closed.  EOF on the master = the last descriptor of
+ * the slave was closed (DISK_CLOSE) and the queue is empty. */
+#define PTYQ	1024		/* slave -> master */
+#define PTYIN	 512		/* master -> slave, staged for in_char */
+
+PRIVATE struct pty {
+  char pt_q[PTYQ];
+  int pt_head, pt_tail, pt_count;
+  char pt_in[PTYIN];
+  int pt_ihead, pt_itail, pt_icount;
+  char pt_hup;			/* the slave was closed */
+  char pt_mclosed;		/* the master was closed */
+  char pt_rcaller, pt_rproc;	/* hanging master read */
+  char *pt_rvir;
+  int pt_rleft;
+} pty[NR_PTYS];
+
+#define PT(tp)	(&pty[(tp) - &tty_struct[PTY0]])
+
+PRIVATE void pty_defaults(tp)
+register struct tty_struct *tp;
+{
+  tp->tty_inhead = tp->tty_inqueue;
+  tp->tty_intail = tp->tty_inqueue;
+  tp->tty_incount = 0;
+  tp->tty_lfct = 0;
+  tp->tty_inleft = 0;
+  tp->tty_inhibited = RUNNING;
+  tp->tty_escaped = NOT_ESCAPED;
+  tp->tty_column = 0;
+  tp->tty_mode = ECHO | CRMOD | BITS8;
+  tp->tty_erase = ERASE_CHAR;
+  tp->tty_kill = KILL_CHAR;
+  tp->tty_intr = INTR_CHAR;
+  tp->tty_quit = QUIT_CHAR;
+  tp->tty_xon = XON_CHAR;
+  tp->tty_xoff = XOFF_CHAR;
+  tp->tty_eof = EOT_CHAR;
+  tp->tty_makebreak = ONE_INT;
+}
+
+PRIVATE void init_pty()
+{
+  register struct tty_struct *tp;
+
+  for (tp = &tty_struct[PTY0]; tp < &tty_struct[PTY0 + NR_PTYS]; tp++) {
+	pty_defaults(tp);
+	tp->tty_devstart = (int (*)()) pty_start;
+	tp->tty_speed = ((96) << 8) | 96;
+	tp->tty_pgrp = 0;
+  }
+}
+
+/* queue one byte for the master; the caller made sure there is room */
+PRIVATE void pty_put(pt, c)
+register struct pty *pt;
+char c;
+{
+  pt->pt_q[pt->pt_head] = c;
+  if (++pt->pt_head == PTYQ) pt->pt_head = 0;
+  pt->pt_count++;
+}
+
+/* slave output with the output processing of a serial line (CRMOD, XTABS) */
+PRIVATE void pty_emit(tp, c)
+register struct tty_struct *tp;
+char c;
+{
+  register struct pty *pt = PT(tp);
+  int mode = tp->tty_mode, n;
+
+  if (pt->pt_mclosed) return;		/* nobody listens: drop */
+  if (pt->pt_count > PTYQ - 10) return;	/* full (callers check; echo drops) */
+  switch (c) {
+    case '\n':
+	if (mode & CRMOD) pty_put(pt, '\r');
+	tp->tty_column = 0;
+	break;
+    case '\r':
+	tp->tty_column = 0;
+	break;
+    case '\b':
+	if (tp->tty_column > 0) tp->tty_column--;
+	break;
+    case '\t':
+	n = 8 - (tp->tty_column & 7);
+	if ((mode & XTABS) == XTABS) {
+		tp->tty_column += n;
+		while (n-- > 0) pty_put(pt, ' ');
+		return;
+	}
+	tp->tty_column += n;
+	break;
+    default:
+	if (c >= ' ') tp->tty_column++;
+  }
+  pty_put(pt, c);
+}
+
+/* devstart of a slave line: move what fits of the writer's data to the queue */
+PRIVATE void pty_start(tp)
+register struct tty_struct *tp;
+{
+  register struct pty *pt = PT(tp);
+  register char *cp = (char *) tp->tty_phys;
+  int n = 0;
+
+  if (tp->tty_inhibited != RUNNING) return;
+  while (tp->tty_outleft > 0 && (pt->pt_mclosed || pt->pt_count <= PTYQ - 10)) {
+	pty_emit(tp, *cp++);
+	tp->tty_outleft--;
+	n++;
+  }
+  tp->tty_cum += n;
+  tp->tty_phys += n;
+}
+
+/* bytes a read would return at once (FIONREAD) */
+PRIVATE int tty_nread(tp)
+register struct tty_struct *tp;
+{
+  if (tp->tty_mode & (RAW | CBREAK)) return(tp->tty_incount);
+  return(tp->tty_lfct > 0 ? tp->tty_incount : 0);
+}
+
+/* the master is gone and nothing is left to read: a read gives EOF */
+PRIVATE int pty_eof(tp)
+register struct tty_struct *tp;
+{
+  return(PT(tp)->pt_mclosed && tp->tty_incount == 0);
+}
+
+/* copy up to 'left' bytes of the queue to process rp; returns the count or an error */
+PRIVATE int pty_deliver(pt, rp, vir, left)
+register struct pty *pt;
+struct proc *rp;
+vir_bytes vir, left;
+{
+  phys_bytes user_phys, tty_phys;
+  int n, i, cum = 0;
+
+  if ( (user_phys = umap(rp, D, vir, left)) == 0) return(E_BAD_ADDR);
+  tty_phys = umap(proc_addr(TTY), D, (vir_bytes) tty_buf, TTY_BUF_SIZE);
+  while (left > 0 && pt->pt_count > 0) {
+	n = pt->pt_count;
+	if (n > TTY_BUF_SIZE) n = TTY_BUF_SIZE;
+	if ((vir_bytes) n > left) n = (int) left;
+	for (i = 0; i < n; i++) {
+		tty_buf[i] = pt->pt_q[pt->pt_tail];
+		if (++pt->pt_tail == PTYQ) pt->pt_tail = 0;
+	}
+	pt->pt_count -= n;
+	phys_copy(tty_phys, user_phys, (phys_bytes) n);
+	user_phys += n;
+	cum += n;
+	left -= n;
+  }
+  return(cum);
+}
+
+/* the deferred part: runs on every HARD_INT of the tty task */
+PRIVATE void pty_service()
+{
+  register struct tty_struct *tp;
+  register struct pty *pt;
+  int i, m, c;
+
+  for (i = 0; i < NR_PTYS; i++) {
+	pt = &pty[i];
+	tp = &tty_struct[PTY0 + i];
+
+	/* master -> slave: feed the line discipline (may signal, echo, ...) */
+	while (pt->pt_icount > 0 && tp->tty_incount < TTY_IN_BYTES - 8) {
+		c = pt->pt_in[pt->pt_itail];
+		if (++pt->pt_itail == PTYIN) pt->pt_itail = 0;
+		pt->pt_icount--;
+		in_char(PTY0 + i, (char) c);
+	}
+	/* a hanging read of the slave: is there something now (or EOF)? */
+	if (tp->tty_inleft > 0) {
+		m = tp->tty_mode & (CBREAK | RAW);
+		if (tp->tty_lfct > 0 || (m != 0 && tp->tty_incount > 0)) {
+			m = rd_chars(tp);
+			tty_reply(REVIVE, (int) tp->tty_incaller, (int) tp->tty_inproc, m, 0L, 0L);
+		} else if (pty_eof(tp)) {
+			tp->tty_inleft = 0;
+			tty_reply(REVIVE, (int) tp->tty_incaller, (int) tp->tty_inproc, 0, 0L, 0L);
+		}
+	}
+	/* a hanging write of the slave: room now? */
+	if (tp->tty_outleft > 0 && tp->tty_waiting == WAITING) {
+		pty_start(tp);
+		if (tp->tty_outleft == 0) finish(tp, tp->tty_cum);
+	}
+	/* a hanging read of the master */
+	if (pt->pt_rleft > 0 && (pt->pt_count > 0 || pt->pt_hup)) {
+		m = pty_deliver(pt, proc_addr(pt->pt_rproc), (vir_bytes) pt->pt_rvir, (vir_bytes) pt->pt_rleft);
+		pt->pt_rleft = 0;
+		tty_reply(REVIVE, (int) pt->pt_rcaller, (int) pt->pt_rproc, m, 0L, 0L);
+	}
+  }
+}
+
+/* requests for a master (minor >= PTY_MASTER) */
+PRIVATE void pty_master(m_ptr)
+message *m_ptr;
+{
+  int i = m_ptr->TTY_LINE - PTY_MASTER;
+  register struct pty *pt;
+  register struct tty_struct *tp;
+  struct proc *rp;
+  phys_bytes user_phys, tty_phys;
+  int r, n, k;
+  long flags = 0;
+
+  if (i < 0 || i >= NR_PTYS) {
+	tty_reply(TASK_REPLY, m_ptr->m_source, m_ptr->PROC_NR, ENXIO, 0L, 0L);
+	return;
+  }
+  pt = &pty[i];
+  tp = &tty_struct[PTY0 + i];
+  if (pt->pt_mclosed) {		/* opened again after a close: a new session */
+	pt->pt_mclosed = 0;
+	pt->pt_hup = 0;
+	pt->pt_head = pt->pt_tail = pt->pt_count = 0;
+	pt->pt_ihead = pt->pt_itail = pt->pt_icount = 0;
+	pty_defaults(tp);
+	tp->tty_column = 0;
+  }
+  rp = proc_addr(m_ptr->PROC_NR);
+
+  switch (m_ptr->m_type) {
+    case TTY_READ:
+	if (pt->pt_rleft > 0) { r = EIO; break; }
+	if (pt->pt_count == 0 && !pt->pt_hup) {
+		if (m_ptr->TTY_FLAGS != 0) { r = EAGAIN; break; }
+		pt->pt_rcaller = m_ptr->m_source;
+		pt->pt_rproc = m_ptr->PROC_NR;
+		pt->pt_rvir = m_ptr->ADDRESS;
+		pt->pt_rleft = m_ptr->COUNT;
+		r = SUSPEND;
+		break;
+	}
+	r = pty_deliver(pt, rp, (vir_bytes) m_ptr->ADDRESS, (vir_bytes) m_ptr->COUNT);
+	interrupt(TTY);			/* room for a hanging slave write */
+	break;
+
+    case TTY_WRITE:
+	/* stage the bytes; the line discipline runs in pty_service */
+	n = m_ptr->COUNT;
+	if (n > PTYIN - pt->pt_icount) n = PTYIN - pt->pt_icount;
+	if (n <= 0) { r = (m_ptr->COUNT == 0 ? 0 : EAGAIN); break; }
+	if ( (user_phys = umap(rp, D, (vir_bytes) m_ptr->ADDRESS, (vir_bytes) n)) == 0) { r = E_BAD_ADDR; break; }
+	tty_phys = umap(proc_addr(TTY), D, (vir_bytes) tty_buf, TTY_BUF_SIZE);
+	r = 0;
+	while (r < n) {
+		k = n - r;
+		if (k > TTY_BUF_SIZE) k = TTY_BUF_SIZE;
+		phys_copy(user_phys + r, tty_phys, (phys_bytes) k);
+		{
+			int j;
+			for (j = 0; j < k; j++) {
+				pt->pt_in[pt->pt_ihead] = tty_buf[j];
+				if (++pt->pt_ihead == PTYIN) pt->pt_ihead = 0;
+				pt->pt_icount++;
+			}
+		}
+		r += k;
+	}
+	interrupt(TTY);
+	break;
+
+    case TTY_IOCTL:
+	r = OK;
+	if (m_ptr->TTY_REQUEST == FIONREAD)
+		flags = (long) (pt->pt_count > 0 ? pt->pt_count : (pt->pt_hup ? 1 : 0));
+	else
+		r = EINVAL;
+	break;
+
+    case TTY_SETPGRP:
+	r = OK;
+	break;
+
+    case CANCEL:
+	if (pt->pt_rleft == 0) return;	/* not hanging: no reply */
+	pt->pt_rleft = 0;
+	r = EINTR;
+	break;
+
+    default:
+	r = EINVAL;
+  }
+  tty_reply(TASK_REPLY, m_ptr->m_source, m_ptr->PROC_NR, r, flags, 0L);
+}
+
+/* the last descriptor of a pty device was closed (DISK_CLOSE from FS) */
+PRIVATE void pty_close(m_ptr)
+message *m_ptr;
+{
+  int dev = m_ptr->DEVICE, i;
+  register struct pty *pt;
+  register struct tty_struct *tp;
+
+  if (((dev >> 8) & BYTE) == MAJ_PTYM) {		/* master */
+	i = (dev & BYTE) - PTY_MASTER;
+	if (i >= 0 && i < NR_PTYS) {
+		pt = &pty[i];
+		tp = &tty_struct[PTY0 + i];
+		pt->pt_mclosed = 1;
+		pt->pt_rleft = 0;
+		pt->pt_count = pt->pt_head = pt->pt_tail = 0;
+		pt->pt_icount = pt->pt_ihead = pt->pt_itail = 0;
+		if (tp->tty_pgrp) cause_sig(tp->tty_pgrp, SIGHUP);
+		interrupt(TTY);		/* wake a reader of the slave: EOF */
+	}
+  } else if (((dev >> 8) & BYTE) == 4) {		/* a tty: only the slaves matter */
+	i = (dev & BYTE) - PTY0;
+	if (i >= 0 && i < NR_PTYS) {
+		pt = &pty[i];
+		tp = &tty_struct[PTY0 + i];
+		pt->pt_hup = 1;
+		/* leave it as a new session finds it */
+		if (!pt->pt_mclosed) pty_defaults(tp);
+		tp->tty_pgrp = 0;
+		interrupt(TTY);		/* wake a hanging read of the master: EOF */
+	}
+  }
+  tty_reply(TASK_REPLY, m_ptr->m_source, m_ptr->PROC_NR, OK, 0L, 0L);
+}
+#endif

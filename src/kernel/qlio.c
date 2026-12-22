@@ -87,6 +87,8 @@ FORWARD int do_vdu();
 FORWARD int do_close();
 FORWARD int do_mouse();
 FORWARD int mouse_buttons();
+FORWARD int mouse_start();
+FORWARD int mouse_avail();
 FORWARD void mouse_off();
 FORWARD void rs_open();
 FORWARD void kbd_key();
@@ -130,6 +132,14 @@ PUBLIC void floppy_task()
 	    case DISK_WRITE:	r = do_rdwt(&mess);		break;
 	    case SCATTERED_IO:	r = do_vrdwt(&mess, do_rdwt);	break;
 	    case DISK_CLOSE:	r = do_close(&mess);		break;
+	    case TTY_IOCTL:
+		/* only FIONREAD on /dev/mouse (FS passes the whole device in TTY_LINE) */
+		if (((mess.TTY_LINE >> 8) & 0xFF) == MAJ_MOUSE && mess.TTY_REQUEST == FIONREAD) {
+			mess.TTY_FLAGS = (long) mouse_avail();
+			r = OK;
+		} else
+			r = ENOTTY;
+		break;
 	    default:		r = EINVAL;			break;
 	}
 	mess.m_type = TASK_REPLY;
@@ -437,6 +447,27 @@ PRIVATE int mouse_buttons()
   return (((b & 0x20) == 0) ? 1 : 0) | (((b & 0x10) == 0) ? 2 : 0);
 }
 
+PRIVATE int mouse_start()
+{
+  if (!mouse_on) {
+	ql_mhead = ql_mtail = 0;
+	mouse_btn = mouse_buttons();
+	mlink[0] = 0;
+	mlink[1] = (long) mouserr;
+	(void) *(volatile char *) 0x1BFBEL;	/* acknowledge: the QIMI raises no interrupt before the first access */
+	if (qd_lxint((long) mlink) != 0) return(EIO);
+	mouse_on = 1;
+  }
+  return(OK);
+}
+
+/* FIONREAD on /dev/mouse: 3 if a read would return a packet */
+PRIVATE int mouse_avail()
+{
+  if (mouse_start() != OK) return(0);
+  return((ql_mtail != ql_mhead || mouse_buttons() != mouse_btn) ? 3 : 0);
+}
+
 PRIVATE int do_mouse(mp)
 register message *mp;
 {
@@ -448,15 +479,7 @@ register message *mp;
 
   if ((mp->DEVICE & 0xFF) != 0) return(ENXIO);
   if (mp->COUNT <= 0) return(0);
-  if (!mouse_on) {
-	ql_mhead = ql_mtail = 0;
-	mouse_btn = mouse_buttons();
-	mlink[0] = 0;
-	mlink[1] = (long) mouserr;
-	(void) *(volatile char *) 0x1BFBEL;	/* acknowledge: the QIMI raises no interrupt before the first access */
-	if (qd_lxint((long) mlink) != 0) return(EIO);
-	mouse_on = 1;
-  }
+  if (mouse_start() != OK) return(EIO);
   rp = proc_addr(mp->PROC_NR);
   user = umap(rp, D, (vir_bytes) mp->ADDRESS, (vir_bytes) mp->COUNT);
   if (user == 0) return(EINVAL);

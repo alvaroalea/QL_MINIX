@@ -102,6 +102,7 @@ _PROTOTYPE( int pipe, (int _fildes[2])					);
 _PROTOTYPE( int read, (int _fd, char *_buf, unsigned int _n)		);
 _PROTOTYPE( int rmdir, (char *_path)					);
 _PROTOTYPE( int setgid, (int _gid)					);
+_PROTOTYPE( pid_t setsid, (void)					);
 _PROTOTYPE( int setpgid, (pid_t _pid, pid_t _pgid)			);
 _PROTOTYPE( pid_t setsid, (void)					);
 _PROTOTYPE( int setuid, (int _uid)					);

@@ -78,7 +78,7 @@ int (*call_vec[NCALLS])() = {
 	do_exec,	/* 59 = exece	*/
 	no_sys,		/* 60 = umask	*/
 	no_sys,		/* 61 = chroot	*/
-	no_sys,		/* 62 = unused	*/
+	do_setsid,	/* 62 = setsid	*/
 	no_sys,		/* 63 = unused	*/
 
 	do_ksig,	/* 64 = KSIG: signals originating in the kernel	*/

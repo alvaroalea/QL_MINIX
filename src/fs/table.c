@@ -81,7 +81,7 @@ PUBLIC int (*call_vector[NCALLS])() = {
 	no_sys,		/* 59 = exece	*/
 	do_umask,	/* 60 = umask	*/
 	do_chroot,	/* 61 = chroot	*/
-	no_sys,		/* 62 = unused	*/
+	do_setsid,	/* 62 = setsid	*/
 	no_sys,		/* 63 = unused	*/
 
 	no_sys,		/* 64 = KSIG: signals originating in the kernel	*/
@@ -108,7 +108,11 @@ PUBLIC struct dmap dmap[] = {
     no_call,   rw_dev,      no_call,    MEM,         /* 1 = /dev/mem  */
     no_call,   rw_dev,      no_call,    FLOPPY,      /* 2 = /dev/fd0  */
     no_call,   rw_dev,      no_call,    WINCHESTER,  /* 3 = /dev/hd0  */
+#if (MACHINE == QL)
+    tty_open,  rw_dev,      ql_close,   TTY,         /* 4 = /dev/tty0 (close: the pty slaves need it) */
+#else
     tty_open,  rw_dev,      no_call,    TTY,         /* 4 = /dev/tty0 */
+#endif
     no_call,   rw_dev2,     no_call,    TTY,         /* 5 = /dev/tty  */
     no_call,   rw_dev,      no_call,    PRINTER,     /* 6 = /dev/lp   */
 #if (MACHINE == QL)
@@ -118,6 +122,7 @@ PUBLIC struct dmap dmap[] = {
     no_call,   rw_dev,      ql_close,   FLOPPY,      /* 10 = /dev/qdos */
     no_call,   rw_dev,      ql_close,   FLOPPY,      /* 11 = /dev/vdu */
     no_call,   rw_dev,      ql_close,   FLOPPY,      /* 12 = /dev/mouse */
+    no_call,   rw_dev,      ql_close,   TTY,         /* 13 = /dev/ptypN (master of a pty) */
 #endif
 };
 

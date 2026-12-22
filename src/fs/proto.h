@@ -54,6 +54,7 @@ int do_fcntl();
 int do_fork();
 int do_revive();
 int do_set();
+int do_setsid();
 int do_sync();
 
 /* mount.c */

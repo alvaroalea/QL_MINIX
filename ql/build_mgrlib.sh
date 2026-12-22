@@ -6,7 +6,7 @@ B=../mgr/src/src/libbitblit
 O=build/mgr/obj
 mkdir -p $O build/bin
 LG=$(m68k-linux-gnu-gcc -m68000 -mshort -print-libgcc-file-name)
-CF="-std=gnu89 -U__STDC__ -D_POSIX_SOURCE -D_MINIX -m68000 -mshort -ffreestanding -fno-pic -fno-ivopts -fno-tree-slsr -fno-tree-scev-cprop -fno-store-merging -fno-expensive-optimizations -fno-tree-ch -mstrict-align -O1 -w -I../src/include -I$B/ql -I$B/seqbitmap -I../mgr/usr/include -include sys/types.h"
+CF="-std=gnu89 -U__STDC__ -D_POSIX_SOURCE -D_MINIX -m68000 -mshort -ffreestanding -fno-pic -fno-ivopts -fno-tree-slsr -fno-tree-scev-cprop -fno-store-merging -fno-expensive-optimizations -fno-tree-ch -mstrict-align -O1 -w -I../src/include -I$B/ql -I$B/seqbitmap -Imgr/compat -I../mgr/usr/include -include sys/types.h"
 objs=
 for f in ql/ql ql/bit_blit ql/bit_on ql/bit_point ql/bit_line ql/bit_bytescr ql/bit_destroy bitmap/bit_alloc bitmap/bit_create bitmap/bit_open bitmap/bitmaphead seqbitmap/bit_load seqbitmap/bit_save seqbitmap/bitmapread seqbitmap/bitmapwrite; do
 	o=$O/$(basename $f).o
@@ -19,4 +19,8 @@ m68k-linux-gnu-gcc $CF -c $B/ql/test_bitblit.c -o $O/test_bitblit.o || exit 1
 python3 tools/mkexe.py build/bin/test_bitblit build/lib/crtso.o $O/test_bitblit.o build/mgr/libbitblit.a build/lib/libc.a $LG || exit 1
 m68k-linux-gnu-gcc $CF -c test/blitdemo.c -o $O/blitdemo.o || exit 1
 python3 tools/mkexe.py build/bin/blitdemo build/lib/crtso.o $O/blitdemo.o build/mgr/libbitblit.a build/lib/libc.a $LG || exit 1
+m68k-linux-gnu-gcc $CF -c mgr/compat/select.c -o $O/select.o || exit 1
+rm -f build/mgr/libmgrcompat.a; m68k-linux-gnu-ar rcs build/mgr/libmgrcompat.a $O/select.o
+m68k-linux-gnu-gcc $CF -c test/ptytest.c -o $O/ptytest.o || exit 1
+python3 tools/mkexe.py build/bin/ptytest build/lib/crtso.o $O/ptytest.o build/mgr/libmgrcompat.a build/lib/libc.a $LG || exit 1
 echo "build_mgrlib: ok"

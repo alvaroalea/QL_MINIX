@@ -58,3 +58,20 @@ PUBLIC int do_getset()
 
   return(r);
 }
+
+/*===========================================================================*
+ *				do_setsid				     *
+ *===========================================================================*/
+PUBLIC int do_setsid()
+{
+/* SETSID (not in Minix 1.5): the caller becomes the leader of a new process
+ * group (pgrp = pid) and loses its control terminal; the next terminal it
+ * opens becomes the new one.  Needed for ptys: signals from the keyboard
+ * characters go to the group of the terminal's leader.  Returns the pid.
+ */
+  register struct mproc *rmp = mp;
+
+  rmp->mp_procgrp = rmp->mp_pid;
+  tell_fs(SETSID, who, 0, 0);
+  return(rmp->mp_pid);
+}

@@ -536,6 +536,39 @@ ticks. Plan: reutilizar/generalizar esa compat (moverla a `ql/lib` o enlazar
   anillo + fusión guardan ~254); botón izq, izq+der y soltar → paquetes
   correctos.
 
+- **Fase 4: hecha (2026-12-23).** ptys, `FIONREAD`, `setsid` y `select()`.
+  - **ptys** en `src/kernel/tty.c` (sección final, `#if MACHINE == QL`): 8 esclavos
+    = líneas de `tty_struct` `PTY0+i` (`/dev/ttypN`, major 4, minors 3..10) con la
+    disciplina de línea normal; 8 maestros = major 13, minors 32..39
+    (`/dev/ptypN`), atendidos por la misma tarea TTY. Salida del esclavo → anillo
+    de 1 KB → lectura del maestro (bloqueante, o `EAGAIN` con `O_NONBLOCK`);
+    escritura del maestro → anillo de 512 B → `in_char()` del esclavo. Regla
+    descubierta: la tarea no puede enviar un `REVIVE` a FS mientras atiende una
+    petición de FS (FS lo tomaría por la respuesta), así que las peticiones solo
+    mueven datos y llaman a `interrupt(TTY)`, y `pty_service()` (en `do_int`) hace
+    los despertares. EOF en el maestro cuando se cierra el último descriptor del
+    esclavo; al cerrar el maestro, SIGHUP al grupo del esclavo y el estado se
+    reinicia. Para esto FS llama a `ql_close` también en el major 4 y en el 13.
+  - **`setsid()`** (llamada 62, `mm/getset.c`, `fs/misc.c`, `lib/posix/setsid.c`):
+    nuevo grupo (pgrp = pid) y sin tty de control; el siguiente `open` de un
+    esclavo lo hace tty de control y las señales de teclado (DEL, `^\`) llegan a
+    su grupo.
+  - **`FIONREAD`** (`sgtty.h`, `lib/other/ioctl.c`): ttys, ptys (el maestro da 1 si
+    el esclavo se fue, para que `read` dé EOF) y `/dev/mouse` (FS pasa ahora el
+    dispositivo completo en `TTY_LINE` a la tarea FLOPPY).
+  - **`select()`**: `ql/mgr/compat/select.c` (+ `sys/select.h`, `sys/time.h`): sondea
+    con `FIONREAD` hasta que algo esté listo; ficheros y tuberías (ioctl falla)
+    cuentan como listos. Es espera activa (no hay sleeps sub-segundo en Minix 1.5);
+    queda para la fase 7 una espera de kernel si el consumo de CPU molesta.
+  - **Coste de memoria:** +30 KB de kernel (8 × `tty_struct` + colas); `NR_PTYS`
+    en `tty.h` lo ajusta.
+  - **Pruebas** (`ptytest [vi]`, `ql/build_mgrlib.sh`): select con timeout, FIONREAD,
+    `sh` en un pty (eco, salida, `ls`), DEL mata `sleep` y el shell sigue, EOF tras
+    `exit`, y con `vi` (elvis, `TERM=ansi80`): dibuja y guarda el texto. 0 fallos.
+  - **No hecho** (pasa a la fase 5 si hace falta): `SIGCHLD`/`WNOHANG`, `killpg`
+    (el fin de una ventana se detecta por EOF del maestro; para matar el grupo
+    sirve `kill(0,..)` desde un proceso del grupo o `kill(pid)` del líder).
+
 ## 16. Siguiente paso
 
-Fase 4: ptys y `select()` (shim de libc, `SIGCHLD`/`WNOHANG`, `setsid`, `killpg`).
+Fase 5: servidor mínimo (`mgr/` con `config.h` propio, sin MOVIE/SHARE/login; stubs; una ventana con `sh`).

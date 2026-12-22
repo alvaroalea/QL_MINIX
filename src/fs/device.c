@@ -122,6 +122,9 @@ PUBLIC int do_ioctl()
   dev_mess.m_type  = TTY_IOCTL;
   dev_mess.PROC_NR = who;
   dev_mess.TTY_LINE = minor;	
+#if (MACHINE == QL)
+  if (task == FLOPPY) dev_mess.TTY_LINE = rip->i_zone[0];	/* qlio.c needs the major too */
+#endif
   dev_mess.TTY_REQUEST = m.TTY_REQUEST;
   dev_mess.TTY_SPEK = m.TTY_SPEK;
   dev_mess.TTY_FLAGS = m.TTY_FLAGS;

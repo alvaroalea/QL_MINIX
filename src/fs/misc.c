@@ -258,6 +258,23 @@ PUBLIC int do_set()
 
 
 /*===========================================================================*
+ *				do_setsid				     *
+ *===========================================================================*/
+PUBLIC int do_setsid()
+{
+/* The FS half of SETSID (see mm/getset.c): new process group, no control tty. */
+
+  register struct fproc *tfp;
+
+  if (who != MM_PROC_NR) return(ERROR);
+  tfp = &fproc[slot1];
+  tfp->fp_pgrp = tfp->fp_pid;
+  tfp->fs_tty = 0;
+  return(OK);
+}
+
+
+/*===========================================================================*
  *				do_revive				     *
  *===========================================================================*/
 PUBLIC int do_revive()
