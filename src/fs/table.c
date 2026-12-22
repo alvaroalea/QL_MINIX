@@ -117,6 +117,7 @@ PUBLIC struct dmap dmap[] = {
     no_call,   rw_dev,      no_call,    FLOPPY,      /* 9 = /dev/rtc  */
     no_call,   rw_dev,      ql_close,   FLOPPY,      /* 10 = /dev/qdos */
     no_call,   rw_dev,      ql_close,   FLOPPY,      /* 11 = /dev/vdu */
+    no_call,   rw_dev,      ql_close,   FLOPPY,      /* 12 = /dev/mouse */
 #endif
 };
 

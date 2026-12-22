@@ -24,6 +24,21 @@ struct qregs *r;
   return r->d[0];
 }
 
+/* MT.LXINT / MT.RXINT: link in / remove an external interrupt server (block = {next, routine}) */
+long qd_lxint(link)
+long link;
+{
+  struct qregs r;
+  return call(1, 0x1A, 0L, 0L, 0L, link, 0L, &r);
+}
+
+long qd_rxint(link)
+long link;
+{
+  struct qregs r;
+  return call(1, 0x1B, 0L, 0L, 0L, link, 0L, &r);
+}
+
 long qd_open(name, mode, chan)
 char *name;
 int mode;

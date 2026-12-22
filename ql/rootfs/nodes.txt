@@ -28,3 +28,4 @@ dev/qlctl c 8 0 0600
 dev/rtc   c 9 0 0644
 dev/qdos   c 10 0 0600
 dev/vdu   c 11 0 0666
+dev/mouse c 12 0 0666

@@ -516,6 +516,26 @@ ticks. Plan: reutilizar/generalizar esa compat (moverla a `ql/lib` o enlazar
   (comprobado visualmente por captura). Pendiente de medir: velocidad de
   `bit_blit` y scroll (fase 7 si hace falta ensamblador).
 
+- **Fase 3: hecha (2026-12-22).** `/dev/mouse` (major 12, `qlio.c` `do_mouse`,
+  `dmap`, `nodes.txt`). Rutina de interrupción externa `mouserr` en `qlmpx.s`
+  (alta con `MT.LXINT` = `$1A`, baja con `MT.RXINT` = `$1B`, vía `qd_lxint`/`qd_rxint`
+  en `qlqdos.c`; bloque de enlace `mlink`): lee `$1BFBC`/`$1BF9C`, acusa con una
+  lectura de `$1BFBE` y mete eventos (dx, dy, botones) en un anillo de 128
+  entradas; si se llena suma los pasos al último evento (saturando a 127).
+  **Hallazgos:** (1) la QIMI no genera ninguna interrupción hasta el primer
+  acceso a `$1BFBE`, así que el alta hace un acuse previo; (2) no hay
+  interrupción por botones, se muestrean en cada lectura; (3) `read` nunca
+  bloquea: sin datos devuelve `EAGAIN` (FS no enruta `ioctl`/`select` a
+  dispositivos que no son tty, así que `FIONREAD` no existe; el shim de
+  `select()` de la fase 4 sondeará). Se alta al primer acceso y se retira en el
+  último `close` (`do_close`). Paquetes de 3 bytes estilo Mouse Systems
+  (`0x80 | izq suelto?4 | der suelto?1 | 2`, dx, dy con dy>0 = arriba).
+  Prueba: `ql/test/mousetest.c` con `ql/mouse.ini` (`MOUSE = QIMI`) y
+  `mouse_move`/`mouse_buttons` del MCP de sQLux: (10,-5) → `10 5`; ráfaga de
+  (-300,+200) llega casi entera (el emulador acumula como máximo 255 pasos y el
+  anillo + fusión guardan ~254); botón izq, izq+der y soltar → paquetes
+  correctos.
+
 ## 16. Siguiente paso
 
-Fase 3: ratón QIMI (`qlmouse.c`, `/dev/mouse`, `MT.LXINT`, buffer circular, `FIONREAD`).
+Fase 4: ptys y `select()` (shim de libc, `SIGCHLD`/`WNOHANG`, `setsid`, `killpg`).

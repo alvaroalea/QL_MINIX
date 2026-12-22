@@ -41,8 +41,12 @@
 #define MAJ_QDOS	  10	/* major of /dev/qdos: QDOS files, see do_qdos */
 #define MAJ_VDU	  11	/* major of /dev/vdu: screen ownership for graphics programs, see do_vdu */
 extern int vdu_gfx;
-extern int vducur();
 extern int vducur();			/* qlvdu.c */
+#define MAJ_MOUSE	  12	/* major of /dev/mouse: the QIMI mouse, see do_mouse */
+extern long mlink[];
+extern unsigned short ql_mhead, ql_mtail;
+extern unsigned char ql_mring[];
+extern int mouserr();
 #define CTL_CMDLEN	 120
 #define SECTOR		 512
 
@@ -81,6 +85,9 @@ FORWARD int do_rtc();
 FORWARD int do_qdos();
 FORWARD int do_vdu();
 FORWARD int do_close();
+FORWARD int do_mouse();
+FORWARD int mouse_buttons();
+FORWARD void mouse_off();
 FORWARD void rs_open();
 FORWARD void kbd_key();
 FORWARD void qcat();
@@ -403,6 +410,97 @@ register message *mp;
 }
 
 /*===========================================================================*
+ *				do_mouse				     *
+ *===========================================================================*/
+/* /dev/mouse: the QIMI mouse.  The first access links an external interrupt
+ * server (mouserr in qlmpx.s) with MT.LXINT; it puts the steps in a ring; the
+ * last close removes it.  Reads give packets of 3 bytes like a Mouse Systems
+ * mouse:  0x80 | (left up ? 4 : 0) | (right up ? 1 : 0) | 2 (middle, always up),
+ * dx, dy (signed bytes, dy > 0 = up).  The steps are summed up to +-127 per
+ * packet; a change of buttons ends a packet.  Read never blocks: with nothing
+ * to report it fails with EAGAIN (poll it, there is no select on devices).
+ * write "reset" empties the queue. */
+PRIVATE int mouse_on;		/* the interrupt server is linked */
+PRIVATE int mouse_btn;		/* button state reported by the last packet */
+
+PRIVATE void mouse_off()
+{
+  if (mouse_on) qd_rxint((long) mlink);
+  mouse_on = 0;
+}
+
+PRIVATE int mouse_buttons()
+{
+/* 1 = left, 2 = right, from the QIMI button register (0 = pressed) */
+  int b = *(volatile unsigned char *) 0x1BF9CL;
+
+  return (((b & 0x20) == 0) ? 1 : 0) | (((b & 0x10) == 0) ? 2 : 0);
+}
+
+PRIVATE int do_mouse(mp)
+register message *mp;
+{
+  unsigned char pk[3 * 16];
+  register struct proc *rp;
+  phys_bytes user;
+  int n, dx, dy, btn, any;
+  unsigned short t;
+
+  if ((mp->DEVICE & 0xFF) != 0) return(ENXIO);
+  if (mp->COUNT <= 0) return(0);
+  if (!mouse_on) {
+	ql_mhead = ql_mtail = 0;
+	mouse_btn = mouse_buttons();
+	mlink[0] = 0;
+	mlink[1] = (long) mouserr;
+	(void) *(volatile char *) 0x1BFBEL;	/* acknowledge: the QIMI raises no interrupt before the first access */
+	if (qd_lxint((long) mlink) != 0) return(EIO);
+	mouse_on = 1;
+  }
+  rp = proc_addr(mp->PROC_NR);
+  user = umap(rp, D, (vir_bytes) mp->ADDRESS, (vir_bytes) mp->COUNT);
+  if (user == 0) return(EINVAL);
+  if (mp->m_type == DISK_WRITE) {	/* "reset" */
+	ql_mtail = ql_mhead;
+	return(mp->COUNT);
+  }
+  if (mp->COUNT < 3) return(EINVAL);
+
+  n = 0;
+  while (n + 3 <= sizeof(pk) && n + 3 <= mp->COUNT) {
+	t = ql_mtail;
+	dx = dy = 0;
+	btn = mouse_btn;
+	any = 0;
+	while (t != ql_mhead) {
+		register unsigned char *e = &ql_mring[t];
+		int ndx = (signed char) e[0], ndy = (signed char) e[1];
+
+		if (any && e[2] != btn) break;	/* a button changed: next packet */
+		if (dx + ndx > 127 || dx + ndx < -127 || dy + ndy > 127 || dy + ndy < -127) break;
+		dx += ndx; dy += ndy;
+		btn = e[2];
+		any = 1;
+		t = (t + 4) & 0x1FF;
+	}
+	if (!any) {	/* the QIMI has no interrupt for the buttons: sample them */
+		int cur = mouse_buttons();
+
+		if (cur == btn) break;
+		btn = cur;
+	}
+	ql_mtail = t;
+	mouse_btn = btn;
+	pk[n++] = 0x80 | ((btn & 1) ? 0 : 4) | ((btn & 2) ? 0 : 1) | 2;
+	pk[n++] = (unsigned char) dx;
+	pk[n++] = (unsigned char) dy;
+  }
+  if (n == 0) return(EAGAIN);
+  phys_copy((phys_bytes) pk, user, (phys_bytes) n);
+  return(n);
+}
+
+/*===========================================================================*
  *				do_close				     *
  *===========================================================================*/
 PRIVATE int do_close(mp)
@@ -410,6 +508,7 @@ register message *mp;
 {
 /* The last descriptor of a device that keeps state has been closed. */
   if (((mp->DEVICE >> 8) & 0xFF) == MAJ_VDU) { vdugfx(0); return(OK); }
+  if (((mp->DEVICE >> 8) & 0xFF) == MAJ_MOUSE) { mouse_off(); return(OK); }
   return(do_qdos(mp));
 }
 
@@ -552,6 +651,7 @@ register message *mp;
   if (((mp->DEVICE >> 8) & 0xFF) == MAJ_RTC) return(do_rtc(mp));
   if (((mp->DEVICE >> 8) & 0xFF) == MAJ_QDOS) return(do_qdos(mp));
   if (((mp->DEVICE >> 8) & 0xFF) == MAJ_VDU) return(do_vdu(mp));
+  if (((mp->DEVICE >> 8) & 0xFF) == MAJ_MOUSE) return(do_mouse(mp));
   if (((mp->DEVICE >> 8) & 0xFF) != MAJ_FM) return(ENXIO);
   drive = mp->DEVICE & 0xFF;
 #ifdef QLIO_NODISK

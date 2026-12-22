@@ -20,6 +20,7 @@ savsr		= 68
 
 	.text
 	.globl	ql_start, k5, pollrt, pstub
+	.globl	mouserr, mlink, ql_mring, ql_mhead, ql_mtail
 	.globl	lock, unlock, restore, reboot, sizes
 
 | ---------------------------------------------------------------------------
@@ -193,6 +194,91 @@ pstub:					| runs in user mode in the preempted context
 	moveq	#-1,d0
 	trap	#5
 
+
+| ---------------------------------------------------------------------------
+| QIMI mouse: external interrupt server (MT.LXINT; supervisor mode, scratch
+| d0-d3/a0-a3).  Each interrupt is one step per axis.  Reads the movement and
+| button registers, acknowledges the interface ($1BFBE: read) and appends an
+| event (dx, dy with dy>0 = up, buttons: bit0 left, bit1 right, pressed = 1,
+| and a pad byte) to a 128 entry ring (127 usable; when it is full the steps are
+| added to the last event, saturating at 127); ql_mhead is written only here, ql_mtail
+| only by the kernel (qlio.c).  A full ring drops the event.  Events that
+| change nothing are not stored.
+mouserr:
+	move.b	0x1bfbc,d0		| movement
+	move.b	0x1bf9c,d1		| buttons, 0 = pressed
+	tst.b	0x1bfbe			| acknowledge, enables the next interrupt
+	moveq	#0,d2			| dx
+	btst	#2,d0
+	beq	mo1
+	moveq	#1,d2
+	btst	#4,d0
+	bne	mo1
+	moveq	#-1,d2
+mo1:	moveq	#0,d3			| dy
+	btst	#5,d0
+	beq	mo2
+	moveq	#-1,d3
+	btst	#0,d0
+	beq	mo2
+	moveq	#1,d3
+mo2:	moveq	#0,d0			| buttons
+	btst	#5,d1
+	bne	mo3
+	moveq	#1,d0
+mo3:	btst	#4,d1
+	bne	mo4
+	or.b	#2,d0
+mo4:	move.w	ql_mhead,d1
+	tst.b	d2
+	bne	mo5
+	tst.b	d3
+	bne	mo5
+	cmp.b	ql_mlast,d0
+	beq	mo_ret			| nothing new
+mo5:	move.b	d0,ql_mlast
+	move.w	d1,d0
+	addq.w	#4,d0
+	and.w	#0x1ff,d0		| next head
+	cmp.w	ql_mtail,d0
+	beq	mo_full
+	lea	ql_mring,a0
+	adda.w	d1,a0
+	move.b	d2,(a0)+
+	move.b	d3,(a0)+
+	move.b	ql_mlast,(a0)+
+	clr.b	(a0)
+	move.w	d0,ql_mhead
+mo_ret:	rts
+mo_full:				| ring full: add the steps to the last event (same buttons)
+	move.w	d1,d0
+	subq.w	#4,d0
+	and.w	#0x1ff,d0
+	lea	ql_mring,a0
+	adda.w	d0,a0
+	move.b	ql_mlast,d1
+	cmp.b	2(a0),d1
+	bne	mo_ret
+	move.b	(a0),d1
+	ext.w	d1
+	ext.w	d2
+	add.w	d2,d1
+	cmp.w	#127,d1
+	bgt	mo_ret
+	cmp.w	#-127,d1
+	blt	mo_ret
+	move.b	d1,(a0)
+	move.b	1(a0),d1
+	ext.w	d1
+	ext.w	d3
+	add.w	d3,d1
+	cmp.w	#127,d1
+	bgt	mo_ret
+	cmp.w	#-127,d1
+	blt	mo_ret
+	move.b	d1,1(a0)
+	rts
+
 | ---------------------------------------------------------------------------
 | lock()/unlock()/restore(): kernel critical sections.  There is no
 | interrupt masking in user mode: they set a flag the poll routine honours.
@@ -312,6 +398,7 @@ exhang:	bra	exhang
 	.data
 sizes:	.word	0x526F,0,0,0,0,0,0,0	| patched by the image packer
 	.even
+mlink:		.long	0,0		| QDOS external interrupt link block (mouserr)
 pollink:	.long	0,0		| QDOS poll list link block: next, routine
 uttbl:	.space	32		| MT.TRAPV table: exception vectors 3..9 (+31) ...
 uttab:	.space	44		| ... then TRAP #5..#15
@@ -322,6 +409,10 @@ uttab:	.space	44		| ... then TRAP #5..#15
 	.comm	ql_tr,32
 	.comm	ql_ring,128
 	.comm	ql_ri,2
+	.comm	ql_mring,512
+	.comm	ql_mhead,2
+	.comm	ql_mtail,2
+	.comm	ql_mlast,2
 	.comm	ql_base_clicks,2
 	.comm	ql_memtop_clicks,2
 	.bss
