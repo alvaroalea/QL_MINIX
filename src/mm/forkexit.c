@@ -230,7 +230,8 @@ PUBLIC int do_wait()
 	}
   }
 
-  /* No child has exited.  Wait for one, unless none exists. */
+  /* No child has exited.  Wait for one, unless none exists (or WNOHANG: m1_i1 = 1). */
+  if (children > 0 && (mm_in.m1_i1 & 1)) return(0);	/* waitpid(.., WNOHANG): nothing yet */
   if (children > 0) {		/* does this process have any children? */
 	mp->mp_flags |= WAITING;
 	dont_reply = TRUE;

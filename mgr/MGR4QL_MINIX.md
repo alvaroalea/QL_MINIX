@@ -569,6 +569,15 @@ ticks. Plan: reutilizar/generalizar esa compat (moverla a `ql/lib` o enlazar
     (el fin de una ventana se detecta por EOF del maestro; para matar el grupo
     sirve `kill(0,..)` desde un proceso del grupo o `kill(pid)` del líder).
 
+### Fase 5 (hecha): servidor mínimo
+
+- `ql/build_mgr.sh` genera `build/bin/mgr` (~150 KB; text 101 KB, data 44 KB, bss 10 KB, heap `-s 0x14000`). Fuentes de `mgr/` adaptadas con `#ifdef QLMINIX` (set_mode.c sgtty, put_window.c sin TIOCSWINSZ, mouse.c paquetes QIMI de 3 bytes, mgr.c EOF del pty = ventana muerta). Compatibilidad en `ql/mgr/compat/` (select, killpg, usleep, putenv, vfork...).
+- `src/`: MM `WNOHANG` en `wait`, `waitpid()` en libc, `kill(-pgrp)` para killpg, `setsid()`; `tty.c` envía SIGHUP al cerrar el master.
+- Arranque de prueba: `HOME=/ mgr -s /etc/mgrrc` (`ql/rootfs/etc/mgrrc`: una ventana + `sh`). Probado en sQLux: copyright, ventana con prompt de `sh`, eco y comandos, cursor que sigue al ratón QIMI, `exit` en la ventana devuelve la consola de texto.
+- Ayudas de prueba: `MGRQUIT=1` (sale al cerrar la última ventana), `MGRDEBUG=1`.
+- Heap pequeño (0x3000) falla con "Not enough core" al abrir la pantalla.
+- Pendiente: medir memoria con varias ventanas (fork copia todo el proceso, sin MMU), coste de la espera activa de `select`, fuente 8x8 por defecto.
+
 ## 16. Siguiente paso
 
-Fase 5: servidor mínimo (`mgr/` con `config.h` propio, sin MOVIE/SHARE/login; stubs; una ventana con `sh`).
+Fase 6: funcionalidad (varias ventanas, menús, iconos, clientes libmgr, `rc.mgr`, TERM=mgr).

@@ -20,7 +20,8 @@ python3 tools/mkexe.py build/bin/test_bitblit build/lib/crtso.o $O/test_bitblit.
 m68k-linux-gnu-gcc $CF -c test/blitdemo.c -o $O/blitdemo.o || exit 1
 python3 tools/mkexe.py build/bin/blitdemo build/lib/crtso.o $O/blitdemo.o build/mgr/libbitblit.a build/lib/libc.a $LG || exit 1
 m68k-linux-gnu-gcc $CF -c mgr/compat/select.c -o $O/select.o || exit 1
-rm -f build/mgr/libmgrcompat.a; m68k-linux-gnu-ar rcs build/mgr/libmgrcompat.a $O/select.o
+m68k-linux-gnu-gcc $CF -c mgr/compat/qlcompat.c -o $O/qlcompat.o || exit 1
+rm -f build/mgr/libmgrcompat.a; m68k-linux-gnu-ar rcs build/mgr/libmgrcompat.a $O/select.o $O/qlcompat.o
 m68k-linux-gnu-gcc $CF -c test/ptytest.c -o $O/ptytest.o || exit 1
 python3 tools/mkexe.py build/bin/ptytest build/lib/crtso.o $O/ptytest.o build/mgr/libmgrcompat.a build/lib/libc.a $LG || exit 1
 echo "build_mgrlib: ok"

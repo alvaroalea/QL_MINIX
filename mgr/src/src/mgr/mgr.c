@@ -471,6 +471,9 @@ int main(argc,argv) int argc; char **argv;
          else
             win = W(next);
 
+#ifdef QLMINIX
+      if (active == (WINDOW *) 0 && getenv("MGRQUIT")) { _quit(); exit(0); }	/* test aid: leave when the last window is gone */
+#endif
       /* wait for input */
 
       FD_SET_DIFF( &reads, &mask, &to_poll);	/* reads = mask & ~to_poll */
@@ -543,6 +546,10 @@ int main(argc,argv) int argc; char **argv;
                }
             else {
                FD_CLR( W(from_fd), &to_poll);
+#ifdef QLMINIX
+               if (getenv("MGRDEBUG")) fprintf(stderr,"win %d: read from pty gave %d, errno %d\n",W(num),W(max),errno);
+               W(flags) |= W_DIED;	/* no SIGCHLD in Minix 1.5: EOF of the pty = the window's shell is gone */
+#endif
 #ifdef KILL
                if (W(flags)&W_NOKILL) W(flags) |= W_DIED;
 #endif

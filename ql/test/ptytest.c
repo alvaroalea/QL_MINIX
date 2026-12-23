@@ -88,10 +88,11 @@ int main(int argc, char **argv)
 	pid = fork();
 	if (pid == 0) {
 		setsid();
+		for (i = 0; i < 20; i++) close(i);	/* as MGR does: three separate opens of the slave */
 		fd = open("/dev/ttyp0", O_RDWR);
-		if (fd < 0) _exit(90);
-		dup2(fd, 0); dup2(fd, 1); dup2(fd, 2);
-		for (i = 3; i < 20; i++) close(i);
+		if (fd != 0) _exit(90);
+		if (open("/dev/ttyp0", O_RDWR) != 1) _exit(92);
+		if (open("/dev/ttyp0", O_RDWR) != 2) _exit(93);
 		execl("/bin/sh", "sh", (char *) 0);
 		_exit(91);
 	}

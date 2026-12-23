@@ -165,9 +165,10 @@ uid_t send_uid;			/* identity of process sending the signal */
 	send_sig = TRUE;	/* if it's FALSE at end of loop, don't signal*/
 	if (send_uid != rmp->mp_effuid && send_uid != SUPER_USER)send_sig=FALSE;
 	if (proc_id > 0 && proc_id != rmp->mp_pid) send_sig = FALSE;
+	if (proc_id < -1 && rmp->mp_procgrp != -proc_id) send_sig = FALSE;	/* killpg (not in Minix 1.5) */
 	if (rmp->mp_flags & HANGING) send_sig = FALSE;   /*don't wake the dead*/
 	if (proc_id == 0 && mp->mp_procgrp != rmp->mp_procgrp)send_sig = FALSE;
-	if (send_uid == SUPER_USER && proc_id == -1) send_sig = TRUE;
+	if (send_uid == SUPER_USER && (proc_id == -1 || (proc_id < -1 && rmp->mp_procgrp == -proc_id))) send_sig = TRUE;
 	if (rmp->mp_pid == INIT_PID && proc_id == -1) send_sig = FALSE;
 	if (rmp->mp_pid == INIT_PID && sig_nr == SIGKILL) send_sig = FALSE;
 

@@ -1,0 +1,63 @@
+/* What MGR needs and Minix 1.5 lacks (see qlcompat.h).  Most are stubs. */
+#include <sys/types.h>
+#include <sys/times.h>
+#include <signal.h>
+#include <unistd.h>
+
+int qlstrcasecmp(const char *a, const char *b)
+{
+	int x, y;
+
+	for (;;) {
+		x = (unsigned char) *a++; y = (unsigned char) *b++;
+		if (x >= 'A' && x <= 'Z') x += 'a' - 'A';
+		if (y >= 'A' && y <= 'Z') y += 'a' - 'A';
+		if (x != y || x == 0) return x - y;
+	}
+}
+
+/* busy wait in CPU ticks (50 Hz): there is no sub-second sleep in Minix 1.5 */
+void usleep(unsigned long us)
+{
+	struct tms t;
+	long end, now;
+
+	times(&t);
+	end = (long) t.tms_utime + (long) t.tms_stime + (long) ((us * 50UL + 999999UL) / 1000000UL);
+	do { times(&t); now = (long) t.tms_utime + (long) t.tms_stime; } while (now < end);
+}
+
+/* MM (changed for MGR) signals the group of -pid; SIGSTOP/SIGCONT do not exist */
+int killpg(int pgrp, int sig)
+{
+	if (sig < 1 || sig > 16 || pgrp <= 1) return 0;
+	return kill(-pgrp, sig);
+}
+
+int getdtablesize(void) { return 20; }
+int gethostname(char *n, int len) { n[0] = 'q'; n[1] = 'l'; n[2] = 0; return 0; }
+int setreuid(int r, int e) { return 0; }
+int setregid(int r, int e) { return 0; }
+int fchmod(int fd, int m) { return 0; }
+int fchown(int fd, int u, int g) { return 0; }
+/* putenv: replace or append "NAME=value" (the string is kept, not copied) */
+#include <stdlib.h>
+#include <string.h>
+extern char **environ;
+int putenv(char *s)
+{
+	char **e, **n;
+	int len = 0, cnt = 0;
+
+	while (s[len] && s[len] != '=') len++;
+	for (e = environ; e && *e; e++, cnt++)
+		if (strncmp(*e, s, len) == 0 && (*e)[len] == '=') { *e = s; return 0; }
+	n = (char **) malloc((cnt + 2) * sizeof(char *));
+	if (!n) return -1;
+	for (cnt = 0; environ && environ[cnt]; cnt++) n[cnt] = environ[cnt];
+	n[cnt] = s;
+	n[cnt + 1] = 0;
+	environ = n;
+	return 0;
+}
+int vfork(void) { return fork(); }

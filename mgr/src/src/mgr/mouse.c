@@ -3,7 +3,9 @@
 
 #include <stdio.h>
 #include <unistd.h>
+#ifndef QLMINIX
 #include <termios.h>
+#endif
 #include <fcntl.h>
 #include <sys/ioctl.h>
 #ifdef sun
@@ -38,6 +40,7 @@ static int x = 32, y = 32;
 static int buttonwas = 0;
 int mfd = -1;
 
+#ifndef QLMINIX
 static const unsigned short cflag[7] =
 {
       (CS7                   | CREAD | CLOCAL | HUPCL ),   /* MicroSoft */
@@ -48,6 +51,8 @@ static const unsigned short cflag[7] =
       0,						   /* PS/2 */
       0                                                    /* BusMouse */
 };
+
+#endif
 
 static const unsigned char proto[7][5] =
 {
@@ -61,6 +66,7 @@ static const unsigned char proto[7][5] =
     {	0xf8,	0x80,	0x00,	0x00,	5	}   /* BusMouse */
 };
 
+#ifndef QLMINIX
 static void
 ms_setspeed(const int old, const int new,
             const unsigned short c_cflag)
@@ -108,6 +114,8 @@ ms_setspeed(const int old, const int new,
 #   endif
 }
 
+#endif
+
 static int init = 0;
 
 void
@@ -128,6 +136,9 @@ ms_init(int screen_w, int screen_h, char *mouse_type)
     }
 
     init = 1;
+#ifdef QLMINIX
+    return;			/* /dev/mouse is the QIMI: no serial line to set up, packets are Mouse Systems 3 bytes */
+#else
     if (mtype != P_BM && mtype != P_PS2)
     {
 	ms_setspeed(B9600, mbaud, cflag[mtype]);
@@ -156,6 +167,7 @@ ms_init(int screen_w, int screen_h, char *mouse_type)
 	read( mfd, sink, 2);
 	/* discard "M3" read on startup */
     }
+#endif /* QLMINIX */
 }
 
 int
@@ -168,6 +180,12 @@ get_ms_event(struct ms_event *ev)
     if (init == 0) ms_init(mx,my,0);
     if (mfd == -1)
 	return -1;
+#ifdef QLMINIX
+    /* the driver returns whole 3 byte packets, EAGAIN when there is none */
+    if (read(mfd, buf, 3) != 3)
+	return -1;
+    goto have_packet;
+#endif
     if (read(mfd, &buf[0], 1) != 1)
     	return -1;
 restart:
@@ -188,6 +206,9 @@ restart:
 	    goto restart;
     }
 
+#ifdef QLMINIX
+have_packet:
+#endif
 /* construct the event */
     switch (mtype)
     {

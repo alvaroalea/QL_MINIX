@@ -86,6 +86,7 @@ rect clip;                              /* clipping rectangle */
 /*{{{  set_winsize*/
 static void set_winsize(fd,rows,cols,ypixel,xpixel) int fd,rows,cols,ypixel,xpixel;
 {
+#ifndef QLMINIX			/* no window size ioctl in Minix 1.5 */
   struct winsize size;
 
   size.ws_row=rows;
@@ -94,6 +95,7 @@ static void set_winsize(fd,rows,cols,ypixel,xpixel) int fd,rows,cols,ypixel,xpix
   size.ws_ypixel=ypixel;
   ioctl(fd,TIOCSWINSZ,&size);
   dbgprintf('t',(stderr,"SWINSZ ioctl %dx%d\n",rows, cols));
+#endif
 }
 /*}}}  */
 /*{{{  standout*/
