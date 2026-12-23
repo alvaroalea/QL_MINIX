@@ -175,6 +175,9 @@ void do_button(button) int button;
 
    /*	Insist on a transition before taking any action.
    */
+#ifdef QLMINIX
+   if (getenv("MGRDEBUG")) fprintf(stderr,"do_button %d state %d mouse %d,%d active %d\r\n",button,button_state,mousex,mousey,active!=0);
+#endif
    if( button == button_state )
       return;
 

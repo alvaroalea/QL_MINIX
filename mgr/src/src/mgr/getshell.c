@@ -131,6 +131,9 @@ int get_command(argv,file) char **argv; int *file;
       *(argv+1) = (char *) 0;
    }
    name = get_path(argv[0]);
+#ifdef QLMINIX
+   if (name) argv[0] = name;
+#endif
 
    if (name == (char *) 0 || *name == '\0')
       return(-2);
@@ -138,6 +141,32 @@ int get_command(argv,file) char **argv; int *file;
    if ((*file=getapty())<0)
       return(-1);
 
+#ifdef QLMINIX
+   /* the shell is started by the small mgrstart spawner (see ql/mgr/compat/mgrstart.c) */
+   {
+      static char req[1002];
+      short len = 0;
+      long rpid = -1;
+      char **a;
+      int n;
+
+      strcpy(req, line); len = strlen(line) + 1;
+      for (a = argv; *a; a++) {
+         n = strlen(*a) + 1;
+         if (len + n > 998) break;
+         strcpy(req + len, *a); len += n;
+      }
+      req[len++] = '\0';
+      if (!getenv("MGRSPAWN") ||
+          write(14, (char *) &len, sizeof len) != sizeof len ||
+          write(14, req, len) != len ||
+          read(15, (char *) &rpid, sizeof rpid) != sizeof rpid || rpid <= 0) {
+         close(*file);
+         return(-1);
+      }
+      return((int) rpid);
+   }
+#endif
    pid = fork();
    if (pid != 0)
       return( pid); /*  parent side of fork, or error */

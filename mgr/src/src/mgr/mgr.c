@@ -349,7 +349,11 @@ int main(argc,argv) int argc; char **argv;
    /*{{{  free all unused fd's*/
    /* free all unused fd's */
    count=getdtablesize();
-   for (i=3; i<count; i++) close(i);
+   for (i=3; i<count; i++)
+#ifdef QLMINIX
+      if (i != 14 && i != 15)
+#endif
+         close(i);
    /*}}}  */
    /*{{{  initialize the keyboard; sometimes a special device*/
    initkbd();
@@ -472,6 +476,12 @@ int main(argc,argv) int argc; char **argv;
             win = W(next);
 
 #ifdef QLMINIX
+      if (getenv("MGRDEBUG")) {
+         static char *lastbrk, *firstbrk;
+         char *b = (char *) sbrk(0);
+         if (!firstbrk) firstbrk = b;
+         if (b != lastbrk) { fprintf(stderr,"heap end %lu, grown by %lu since the loop started\r\n",(unsigned long)b,(unsigned long)(b-firstbrk)); lastbrk = b; }
+      }
       if (active == (WINDOW *) 0 && getenv("MGRQUIT")) { _quit(); exit(0); }	/* test aid: leave when the last window is gone */
 #endif
       /* wait for input */
@@ -547,6 +557,7 @@ int main(argc,argv) int argc; char **argv;
             else {
                FD_CLR( W(from_fd), &to_poll);
 #ifdef QLMINIX
+               if (W(max) < 0 && (errno == EAGAIN || errno == EINTR)) { W(max) = 0; continue; }	/* nothing there after all */
                if (getenv("MGRDEBUG")) fprintf(stderr,"win %d: read from pty gave %d, errno %d\n",W(num),W(max),errno);
                W(flags) |= W_DIED;	/* no SIGCHLD in Minix 1.5: EOF of the pty = the window's shell is gone */
 #endif

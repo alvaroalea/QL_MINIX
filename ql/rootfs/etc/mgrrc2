@@ -1,0 +1,6 @@
+window 4 4 400 110
+shell /bin/sh
+done
+window 60 130 400 110
+shell /bin/sh
+done

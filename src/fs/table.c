@@ -122,7 +122,7 @@ PUBLIC struct dmap dmap[] = {
     no_call,   rw_dev,      ql_close,   FLOPPY,      /* 10 = /dev/qdos */
     no_call,   rw_dev,      ql_close,   FLOPPY,      /* 11 = /dev/vdu */
     no_call,   rw_dev,      ql_close,   FLOPPY,      /* 12 = /dev/mouse */
-    no_call,   rw_dev,      ql_close,   TTY,         /* 13 = /dev/ptypN (master of a pty) */
+    pty_open,  rw_dev,      ql_close,   TTY,         /* 13 = /dev/ptypN (master of a pty) */
 #endif
 };
 

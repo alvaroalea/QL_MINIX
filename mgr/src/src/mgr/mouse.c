@@ -1,6 +1,7 @@
 /* simple driver for serial mouse */
 /* Andrew Haylett, 14th December 1992 */
 
+#include <errno.h>
 #include <stdio.h>
 #include <unistd.h>
 #ifndef QLMINIX
@@ -182,8 +183,16 @@ get_ms_event(struct ms_event *ev)
 	return -1;
 #ifdef QLMINIX
     /* the driver returns whole 3 byte packets, EAGAIN when there is none */
-    if (read(mfd, buf, 3) != 3)
-	return -1;
+    /* (menus call this expecting to block: wait until a packet is there) */
+    for (;;) {
+	fd_set rset;
+	int n = read(mfd, buf, 3);
+	if (n == 3) break;
+	if (n >= 0 || (errno != EAGAIN && errno != EINTR)) return -1;
+	FD_ZERO(&rset);
+	FD_SET(mfd, &rset);
+	select(mfd + 1, &rset, (fd_set *) 0, (fd_set *) 0, (struct timeval *) 0);
+    }
     goto have_packet;
 #endif
     if (read(mfd, &buf[0], 1) != 1)

@@ -38,8 +38,12 @@ int nonblock;			/* TRUE if nonblocking open */
 
   dev_t dev;
 
-  if (rip->i_count > 1) return(OK);
   dev = (dev_t) rip->i_zone[0];	/* device type */
+#if (MACHINE == QL)
+  if (rip->i_count > 1 && ((dev >> MAJOR) & BYTE) != 13) return(OK);	/* a pty master must be told of every open */
+#else
+  if (rip->i_count > 1) return(OK);
+#endif
   find_dev(dev);
   dev_mess.DEVICE = dev;
   (*dmap[major].dmap_open)(task, &dev_mess);
@@ -200,6 +204,22 @@ message *mess_ptr;		/* pointer to message for task */
  */
   mess_ptr->m_type = DISK_CLOSE;
   mess_ptr->PROC_NR = who;
+  rw_dev(task_nr, mess_ptr);
+}
+#endif
+
+#if (MACHINE == QL)
+/*===========================================================================*
+ *				pty_open				     *
+ *===========================================================================*/
+PUBLIC void pty_open(task_nr, mess_ptr)
+int task_nr;
+message *mess_ptr;
+{
+/* Opening the master of a pty: only one process at a time may (EBUSY). */
+  mess_ptr->m_type = TTY_OPEN;
+  mess_ptr->PROC_NR = who;
+  mess_ptr->DEVICE = (mess_ptr->DEVICE >> MINOR) & BYTE;
   rw_dev(task_nr, mess_ptr);
 }
 #endif

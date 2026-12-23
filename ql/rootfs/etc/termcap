@@ -27,3 +27,11 @@ minix85|ql85|Minix console on the Sinclair QL, 6x8 font:\
 	:so=\E[7m:se=\E[m:us=\E[4m:ue=\E[m:\
 	:sr=\EM:sf=^J:\
 	:ku=\E[A:kd=\E[B:kr=\E[C:kl=\E[D:kh=\E[H:
+
+# MGR windows (see /etc/mgrrc: 60 columns x 24 lines of the 8x8 font)
+mgr|MGR window manager terminal emulation:\
+	:am:bs:li#24:co#60:\
+	:al=\Ea:AL=\E%da:cd=\EC:ce=\Ec:cl=^L:cm=\E%r%d,%dM:cs=\E%d,%dt:\
+	:dc=\EE:dl=\Ed:DL=\E%dd:do=\Ef:ic=\EA:md=\E2n:me=\E0n:mr=\E1n:\
+	:nd=\Er:se=\E0n:so=\E1n:ta=^I:ue=\E0n:up=\Eu:us=\E4n:ve=\Ev:vs=\EV:\
+	:ku=\E[A:kd=\E[B:kr=\E[C:kl=\E[D:

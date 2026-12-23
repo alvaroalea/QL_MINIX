@@ -42,6 +42,7 @@ int fchmod(int fd, int m) { return 0; }
 int fchown(int fd, int u, int g) { return 0; }
 /* putenv: replace or append "NAME=value" (the string is kept, not copied) */
 #include <stdlib.h>
+#include <stdio.h>
 #include <string.h>
 extern char **environ;
 int putenv(char *s)
@@ -61,3 +62,14 @@ int putenv(char *s)
 	return 0;
 }
 int vfork(void) { return fork(); }
+
+/* setvbuf: Minix 1.5 only has setbuf (full buffering with a BUFSIZ buffer, or none) */
+#ifndef _IONBF
+#define _IONBF 2
+#endif
+int setvbuf(FILE *fp, char *buf, int mode, size_t size)
+{
+	if (mode == _IONBF) setbuf(fp, (char *) 0);
+	else if (buf) setbuf(fp, buf);
+	return 0;
+}

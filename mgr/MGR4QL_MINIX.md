@@ -578,6 +578,18 @@ ticks. Plan: reutilizar/generalizar esa compat (moverla a `ql/lib` o enlazar
 - Heap pequeño (0x3000) falla con "Not enough core" al abrir la pantalla.
 - Pendiente: medir memoria con varias ventanas (fork copia todo el proceso, sin MMU), coste de la espera activa de `select`, fuente 8x8 por defecto.
 
+### Fase 6 (hecha): funcionalidad
+
+- **Varias ventanas** (`MAXWIN` 8): `/etc/mgrrc2` abre dos; el clic con el botón izquierdo sobre una ventana la trae al frente y le da el foco; cada una con su `sh` y su pty. El botón izquierdo sobre el fondo abre el menú del sistema (`new window / redraw / quit`).
+- **`mgrstart`** (`ql/mgr/compat/mgrstart.c`): sin MMU `fork()` copia todo el servidor (≈190 KB) por cada ventana. `mgrstart` bifurca primero (proceso de 20 KB), el hijo queda como *spawner* que lanza los shells (petición por pipe: tty + argv; respuesta: pid) y el padre hace `exec` de `/usr/bin/mgr`. `getshell.c` usa el spawner (`#ifdef QLMINIX`). Uso: `exec mgrstart` (sin argumentos = `mgr -s /etc/mgrrc`, `HOME=/`). Con `exec` el shell de login libera sus 53 KB.
+- **Master de pty exclusivo**: dos ventanas compartían `ptyp0` porque abrir el master no fallaba. FS pasa ahora cada apertura de la major 13 al TTY (`pty_open`, `TTY_OPEN`) y una segunda apertura devuelve `EBUSY`.
+- `mgr.c`: `read` del pty con `EAGAIN`/`EINTR` ya no mata la ventana; `mouse.c`: la lectura de paquetes espera (select) cuando no hay ninguno, necesario en los menús (`menu_get` espera bloqueando).
+- **libmgr y clientes**: `ql/build_mgrclients.sh` genera `build/mgr/libmgr.a` y los clientes `grid bounce hilbert cycle walk show set_console`; `qltermios.c` da `tcgetattr/tcsetattr` sobre sgtty y `qlcompat.c` `setvbuf`. Probado: `grid` dibuja la cuadrícula en la ventana.
+- **TERM=mgr**: entrada `mgr` (60x24) en `/etc/termcap`; `elvis` funciona dentro de una ventana (texto, `~`, cursor). Pendiente: el cursor tras `Esc` aparecía en otra línea (revisar `cm=\E%r%d,%dM`).
+- **/usr/mgr** (`mkusr.sh`): fuentes (apeaus-8x8, sail6x8, tiny4x7, vga-rom-8x8, cp850-8x8, is8859-1-8x8, apeaus-8x14), iconos y menús.
+- **Memoria** (RAM libre ≈512 KB con 917 KB): `-s 0x14000` (80 KB) era demasiado; con `MGRHEAP=0x8000` el servidor ocupa unos 190 KB. Con servidor + spawner + 1 `sh` quedan ≈250 KB libres: `elvis` (155 KB) cabe solo si el shell de login se sustituye con `exec`. En el escalón de 640 KB no cabría ni el servidor: reducir en la fase 7 (heap real, iconos compilados, ventanas más pequeñas).
+- No probado por script: crear una ventana barriendo un rectángulo con el menú (el rectángulo elástico se dibuja; la ventana pedida era demasiado pequeña).
+
 ## 16. Siguiente paso
 
-Fase 6: funcionalidad (varias ventanas, menús, iconos, clientes libmgr, `rc.mgr`, TERM=mgr).
+Fase 7: rendimiento y memoria (medir heap real de `mgr`, blit/scroll en ensamblador, fuente 6x8, `select` en el kernel en vez de espera activa).

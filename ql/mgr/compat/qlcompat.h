@@ -22,6 +22,11 @@
 #ifndef FNDELAY
 #define FNDELAY O_NONBLOCK
 #endif
+#ifndef _IOFBF
+#define _IOFBF 0
+#define _IOLBF 1
+#define _IONBF 2
+#endif
 #define strcasecmp qlstrcasecmp
 int qlstrcasecmp(const char *, const char *);
 void usleep(unsigned long);
@@ -33,4 +38,5 @@ int setregid(int, int);
 int fchmod(int, int);
 int fchown(int, int, int);
 int putenv(char *);
+int setvbuf(FILE *, char *, int, size_t);
 #endif

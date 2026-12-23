@@ -13,7 +13,7 @@
 
 /* potentially changable defines for mgr */
 
-#define MAXWIN 		24		/* Maximum number of windows */
+#define MAXWIN 		8		/* Maximum number of windows */
 					/* < getdtablesize()-5 */
 #define MAXCLIENT	25		/* max number of client windows */
 #define MAXESC		20		/* max number of leading esc. digits */

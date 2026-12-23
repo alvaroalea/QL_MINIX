@@ -906,6 +906,7 @@ PRIVATE struct pty {
   int pt_ihead, pt_itail, pt_icount;
   char pt_hup;			/* the slave was closed */
   char pt_mclosed;		/* the master was closed */
+  char pt_mopen;		/* the master is open (a second open gets EBUSY) */
   char pt_rcaller, pt_rproc;	/* hanging master read */
   char *pt_rvir;
   int pt_rleft;
@@ -1178,6 +1179,11 @@ message *m_ptr;
 	r = OK;
 	break;
 
+    case TTY_OPEN:		/* FS: a process opens the master */
+	if (pt->pt_mopen) r = EBUSY;
+	else { pt->pt_mopen = 1; r = OK; }
+	break;
+
     case CANCEL:
 	if (pt->pt_rleft == 0) return;	/* not hanging: no reply */
 	pt->pt_rleft = 0;
@@ -1204,6 +1210,7 @@ message *m_ptr;
 		pt = &pty[i];
 		tp = &tty_struct[PTY0 + i];
 		pt->pt_mclosed = 1;
+		pt->pt_mopen = 0;
 		pt->pt_rleft = 0;
 		pt->pt_count = pt->pt_head = pt->pt_tail = 0;
 		pt->pt_icount = pt->pt_ihead = pt->pt_itail = 0;
