@@ -100,10 +100,10 @@ char *argv[];
 		bcolor = rand()%numcolors;
 		m_bcolor(bcolor);
 		for(m=0;m<NUMLINES;m++) {
-			lines[0][m] = (function[i][m]-RAWMIN)*xscale/rscale+xoffset;
-			lines[1][m] = (function[k][m]-RAWMIN)*yscale/rscale+yoffset;
-			lines[2][m] = (function[j][m]-RAWMIN)*xscale/rscale+xoffset;
-			lines[3][m] = (function[l][m]-RAWMIN)*yscale/rscale+yoffset;
+			lines[0][m] = (int)((long)(function[i][m]-RAWMIN)*xscale/rscale)+xoffset;
+			lines[1][m] = (int)((long)(function[k][m]-RAWMIN)*yscale/rscale)+yoffset;
+			lines[2][m] = (int)((long)(function[j][m]-RAWMIN)*xscale/rscale)+xoffset;
+			lines[3][m] = (int)((long)(function[l][m]-RAWMIN)*yscale/rscale)+yoffset;
 			}
 		m_clear();
 		for(m=0;m<NUMLINES;m++) {

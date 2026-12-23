@@ -8,6 +8,7 @@
 #include <mgr/bitblit.h>
 
 extern void bit_bytescroll();
+extern int ql_mouse_on(), ql_mouse_off();
 static long now() { struct tms t; times(&t); return (long) t.tms_utime + (long) t.tms_stime; }
 
 #define RUN(name, body) { long t0 = now(), n = 0, dt; \
@@ -39,7 +40,13 @@ int argc; char **argv;
 	RUN("window scroll 8 rows (bytescroll)", bit_bytescroll(scr, 8, 8, 480, 192, 8));
 	RUN("window scroll 8 rows (bit_blit)", bit_blit(win, 0, 0, 480, 184, 0xC, win, 0, 8));
 	RUN("clear window (CLR)", bit_blit(win, 0, 0, 480, 192, 0, 0, 0, 0));
+	{ BITMAP *icon = bit_alloc(16, 32, 0, 1), *save = bit_alloc(16, 16, 0, 1);
+	  bit_blit(icon, 0, 0, 16, 16, 0xF, 0, 0, 0); bit_blit(icon, 3, 3, 9, 9, 0x0, 0, 0, 0);
+	  bit_blit(icon, 0, 16, 16, 16, 0xF, 0, 0, 0);
+	  RUN("pointer on+off, general blits", { bit_blit(save, 0, 0, 16, 16, 0xC, scr, 101, 100); bit_blit(scr, 101, 100, 16, 16, 0xE, icon, 0, 0); bit_blit(scr, 101, 100, 16, 16, 0x2, icon, 0, 16); bit_blit(scr, 101, 100, 16, 16, 0xC, save, 0, 0); });
+	  RUN("pointer on+off, ql_mouse_on/off", { ql_mouse_on(scr, 101, 100, icon); ql_mouse_off(scr); }); }
 	RUN("cursor 16x16 XOR (screen)", bit_blit(scr, 100, 100, 16, 16, 0x6, scr, 100, 100));
+	RUN("copy 100x50 screen->screen (rows differ)", bit_blit(scr, 205, 100, 100, 50, 0xC, scr, 20, 108));
 	RUN("copy 100x50 screen->screen", bit_blit(scr, 200, 100, 100, 50, 0xC, scr, 20, 100));
 	bit_textscreen();
 	return 0;

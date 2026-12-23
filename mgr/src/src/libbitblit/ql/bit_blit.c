@@ -154,7 +154,7 @@ static char nsrc[16] = {	/* fold no source cases (a missing source is all ones) 
 
 
 #ifdef QL_ASM
-extern void ql_copyrows(), ql_fillrows();
+extern void ql_copyrows(), ql_fillrows(), ql_shiftrows();
 
 /* Whole bytes of aligned rows without a shift: copy (SRC), clear and set go through the
  * 68000 row routines; the partly covered first and last byte of a row go through the
@@ -180,6 +180,15 @@ BITMAP *src_map, *dst_map;
 
   lo = j->lmask != 0xFF;
   hi = j->nd > 1 && j->rmask != 0xFF;
+  if ((lo || hi) && src_map && src_map->data == dst_map->data) {
+	/* The first and last byte of each row are done before the middle: in the same bitmap
+	 * that is only right when the source is in the same columns (a vertical move).  When
+	 * the columns differ a byte written first may still be needed as source. */
+	long diff = j->src - j->dst, stride = j->dstr < 0 ? -j->dstr : j->dstr;
+
+	if (diff < 0) diff = -diff;
+	if (stride == 0 || diff % stride) return 0;
+  }
   if (lo) {			/* first byte of the row: general code, one column */
 	e = *j; e.nd = e.ns = 1; e.rmask = e.lmask;
 	(*rops[op])(&e);
@@ -357,6 +366,11 @@ int x_src, y_src;
   }
   j.dst = dbase;
 #ifdef QL_ASM
+  if (op == 0xC && j.sb && j.dual && src_map && j.ns <= 72) {	/* shifted copy to the screen */
+	ql_shiftrows(j.dst, j.src, (long) j.nd, (long) j.ns, (long) j.sb, (long) j.rows, j.dstr, j.sstr,
+		     (long) j.sstep, (long) j.lmask, (long) j.rmask, (long) j.rtl);
+	return;
+  }
   if (!j.rtl && fastpath(&j, op, src_map, dst_map)) return;
 #endif
   (*rops[op])(&j);

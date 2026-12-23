@@ -6,6 +6,8 @@
 #include <unistd.h>
 #ifndef QLMINIX
 #include <termios.h>
+#else
+#include <sgtty.h>
 #endif
 #include <fcntl.h>
 #include <sys/ioctl.h>
@@ -40,6 +42,11 @@ static int my = 480;
 static int x = 32, y = 32;
 static int buttonwas = 0;
 int mfd = -1;
+#ifdef QLMINIX
+/* 1: the kernel mouse (/dev/mouse QIMI, /dev/qimsi, /dev/thor): 3 byte packets
+ * like Mouse Systems.  0: a serial mouse on a tty line, the protocol of mtype */
+static int native = 1;
+#endif
 
 #ifndef QLMINIX
 static const unsigned short cflag[7] =
@@ -117,6 +124,48 @@ ms_setspeed(const int old, const int new,
 
 #endif
 
+#ifdef QLMINIX
+/* 1 if the type is one of the serial protocols (on a tty line) */
+static int
+ms_is_serial(char *t)
+{
+    static const char *names[] = { "microsoft", "mousesystems3", "mousesystems5", "mmseries", "logitech", 0 };
+    int i;
+
+    for (i = 0; names[i]; i++)
+	if (strcasecmp(t, names[i]) == 0) return 1;
+    return 0;
+}
+
+/* the device of a mouse type (the kernel has all the QL mice, the image does not
+ * change): qimi (default), qimsi, thor, or a serial protocol on ser1 */
+char *
+ms_device(char *type, char *dflt)
+{
+    if (!type || !*type)			return dflt;
+    if (strcasecmp(type,"qimi")==0)		return "/dev/mouse";
+    if (strcasecmp(type,"qimsi")==0)		return "/dev/qimsi";
+    if (strcasecmp(type,"thor")==0)		return "/dev/thor";
+    if (ms_is_serial(type))			return "/dev/tty1";	/* serial: ser1 (-m for ser2) */
+    fprintf(stderr, "mgr: unknown mouse type %s, using the QIMI\n", type);
+    return dflt;
+}
+
+/* 1200 baud, raw, 8 bits (a 7 bit mouse is read with a 1 in bit 7: masked) */
+static void
+ms_serial(void)
+{
+    struct sgttyb tty;
+    static const int parity[7] = { 0, 0, 0, ODDP, ODDP, 0, 0 };
+
+    if (ioctl(mfd, TIOCGETP, &tty) < 0) return;
+    tty.sg_ispeed = tty.sg_ospeed = B1200;
+    tty.sg_flags = RAW | BITS8 | parity[mtype];
+    ioctl(mfd, TIOCSETP, &tty);
+    ioctl(mfd, TIOCFLUSH, 0);
+}
+#endif
+
 static int init = 0;
 
 void
@@ -127,6 +176,11 @@ ms_init(int screen_w, int screen_h, char *mouse_type)
     my = screen_h;
 
     if (mouse_type) {
+#ifdef QLMINIX
+	if (strcasecmp(mouse_type,"qimi")==0 || strcasecmp(mouse_type,"qimsi")==0 ||
+	    strcasecmp(mouse_type,"thor")==0) { native = 1; mtype = P_SUN; }
+	else
+#endif
 	if      (strcasecmp(mouse_type,"microsoft")==0)      mtype = 0;
 	else if (strcasecmp(mouse_type,"mousesystems3")==0)  mtype = 1;
 	else if (strcasecmp(mouse_type,"mousesystems5")==0)  mtype = 2;
@@ -134,11 +188,16 @@ ms_init(int screen_w, int screen_h, char *mouse_type)
 	else if (strcasecmp(mouse_type,"logitech")==0)       mtype = 4;
 	else if (strcasecmp(mouse_type,"ps2")==0)            mtype = 5;
 	else if (strcasecmp(mouse_type,"busmouse")==0)       mtype = 6;
+#ifdef QLMINIX
+	native = !ms_is_serial(mouse_type);
+	if (native) mtype = P_SUN;		/* the kernel packets are Mouse Systems 3 byte ones */
+#endif
     }
 
     init = 1;
 #ifdef QLMINIX
-    return;			/* /dev/mouse is the QIMI: no serial line to set up, packets are Mouse Systems 3 bytes */
+    if (!native) ms_serial();	/* the kernel mice have no line to set up */
+    return;
 #else
     if (mtype != P_BM && mtype != P_PS2)
     {
@@ -184,6 +243,7 @@ get_ms_event(struct ms_event *ev)
 #ifdef QLMINIX
     /* the driver returns whole 3 byte packets, EAGAIN when there is none */
     /* (menus call this expecting to block: wait until a packet is there) */
+    if (native)
     for (;;) {
 	fd_set rset;
 	int n = read(mfd, buf, 3);
@@ -193,7 +253,7 @@ get_ms_event(struct ms_event *ev)
 	FD_SET(mfd, &rset);
 	select(mfd + 1, &rset, (fd_set *) 0, (fd_set *) 0, (struct timeval *) 0);
     }
-    goto have_packet;
+    if (native) goto have_packet;
 #endif
     if (read(mfd, &buf[0], 1) != 1)
     	return -1;

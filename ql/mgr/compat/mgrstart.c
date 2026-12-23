@@ -10,7 +10,7 @@
  *   request  (server -> spawner): short len; then len bytes: tty\0 prog\0 arg1\0 ... \0\0
  *   reply    (spawner -> server): long pid (< 0: failure)
  *
- * usage: mgrstart [mgr arguments]        (default: mgr -s /etc/mgrrc; server /usr/bin/mgr)
+ * usage: mgrstart [mgr arguments]        (server /usr/bin/mgr; -s /etc/mgrrc is added unless -s or -x is given)
  */
 #include <sys/types.h>
 #include <fcntl.h>
@@ -110,10 +110,18 @@ int main(argc, argv) int argc; char **argv;
 	if (!getenv("HOME")) putenv("HOME=/");
 	av = argv;
 	argv[0] = "mgr";
-	if (argc == 1) {		/* no arguments: the startup file of this system */
-		static char *def[4];
-		def[0] = "mgr"; def[1] = "-s"; def[2] = "/etc/mgrrc"; def[3] = (char *) 0;
-		av = def;
+	{				/* no -s (startup file) or -x: the one of this system */
+		static char *def[40];
+		int i, has = 0, n = 0;
+
+		for (i = 1; i < argc; i++)
+			if (argv[i][0] == '-' && (argv[i][1] == 's' || argv[i][1] == 'x')) has = 1;
+		if (!has && argc < 36) {
+			def[n++] = "mgr";
+			for (i = 1; i < argc; i++) def[n++] = argv[i];
+			def[n++] = "-s"; def[n++] = "/etc/mgrrc"; def[n] = (char *) 0;
+			av = def;
+		}
 	}
 	execv("/usr/bin/mgr", av);
 	perror("mgrstart: /usr/bin/mgr");

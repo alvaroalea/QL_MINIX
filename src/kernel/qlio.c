@@ -42,11 +42,14 @@
 #define MAJ_VDU	  11	/* major of /dev/vdu: screen ownership for graphics programs, see do_vdu */
 extern int vdu_gfx;
 extern int vducur();			/* qlvdu.c */
-#define MAJ_MOUSE	  12	/* major of /dev/mouse: the QIMI mouse, see do_mouse */
+#define MAJ_MOUSE	  12	/* major of /dev/mouse, qimsi, thor: the mouse, see do_mouse */
+#define MS_QIMI		   0	/* minor: QJump QIMI (interrupts) */
+#define MS_QIMSI	   1	/* minor: QIMSI PS/2 interface in the ROM port (polled) */
+#define MS_THOR		   2	/* minor: CST Thor mouse port, MC6821 PIA (interrupts) */
 extern long mlink[];
 extern unsigned short ql_mhead, ql_mtail;
 extern unsigned char ql_mring[];
-extern int mouserr();
+extern int mouserr(), thorerr();
 #define CTL_CMDLEN	 120
 #define SECTOR		 512
 
@@ -135,7 +138,7 @@ PUBLIC void floppy_task()
 	    case TTY_IOCTL:
 		/* only FIONREAD on /dev/mouse (FS passes the whole device in TTY_LINE) */
 		if (((mess.TTY_LINE >> 8) & 0xFF) == MAJ_MOUSE && mess.TTY_REQUEST == FIONREAD) {
-			mess.TTY_FLAGS = (long) mouse_avail();
+			mess.TTY_FLAGS = (long) mouse_avail(mess.TTY_LINE & 0xFF);
 			r = OK;
 		} else
 			r = ENOTTY;
@@ -422,49 +425,132 @@ register message *mp;
 /*===========================================================================*
  *				do_mouse				     *
  *===========================================================================*/
-/* /dev/mouse: the QIMI mouse.  The first access links an external interrupt
- * server (mouserr in qlmpx.s) with MT.LXINT; it puts the steps in a ring; the
- * last close removes it.  Reads give packets of 3 bytes like a Mouse Systems
+/* /dev/mouse (minor 0, QIMI), /dev/qimsi (1) and /dev/thor (2): the mouse.
+ * The kernel has the three drivers and uses the one of the minor that is
+ * opened, so the same image runs with any of them; the others cost nothing
+ * (no interrupt server, no hardware access) and share the ring.
+ * QIMI and Thor: the first access links an external interrupt server
+ * (mouserr / thorerr in qlmpx.s) with MT.LXINT; it puts the steps in a ring;
+ * the last close removes it.  QIMSI: its PS/2 packets are read from the
+ * registers in the ROM port when the mouse is read or polled (qimsi_poll).
+ * Reads give packets of 3 bytes like a Mouse Systems
  * mouse:  0x80 | (left up ? 4 : 0) | (right up ? 1 : 0) | 2 (middle, always up),
  * dx, dy (signed bytes, dy > 0 = up).  The steps are summed up to +-127 per
  * packet; a change of buttons ends a packet.  Read never blocks: with nothing
  * to report it fails with EAGAIN (poll it, there is no select on devices).
  * write "reset" empties the queue. */
-PRIVATE int mouse_on;		/* the interrupt server is linked */
+#define QS_CODE		(*(volatile unsigned char *) 0xFEDDL)	/* QIMSI: byte */
+#define QS_UNLOCK	(*(volatile unsigned char *) 0xFEDEL)	/* read: next byte */
+#define QS_STATUS	(*(volatile unsigned char *) 0xFEDFL)	/* 1 = byte, 0x10 = wheel (4 byte packets) */
+#define TH_DATA		(*(volatile unsigned char *) 0xFE040L)	/* PIA A: data, DDR */
+#define TH_CTL		(*(volatile unsigned char *) 0xFE044L)	/* PIA A: control */
+PRIVATE int mouse_on;		/* the mouse is active */
+PRIVATE int mouse_type;		/* MS_xxx, valid while mouse_on */
+PRIVATE int mouse_irq;		/* the interrupt server is linked */
 PRIVATE int mouse_btn;		/* button state reported by the last packet */
+PRIVATE unsigned char qs_pk[4];	/* QIMSI: packet being received */
+PRIVATE int qs_n;		/* bytes of it */
+PRIVATE int qs_btn;		/* QIMSI: buttons of the last packet */
 
 PRIVATE void mouse_off()
 {
-  if (mouse_on) qd_rxint((long) mlink);
+  if (mouse_irq) qd_rxint((long) mlink);
+  if (mouse_on && mouse_type == MS_THOR) TH_CTL = 0;	/* no more interrupts */
+  mouse_irq = 0;
   mouse_on = 0;
+}
+
+/* QIMSI: read the bytes that are ready; the rest of a packet is waited for
+ * (a byte takes about 1 ms), a whole packet is a ring entry */
+PRIVATE void qimsi_poll()
+{
+  int spin, c, len, packets;
+  unsigned short h, nh;
+  register unsigned char *e;
+
+  for (packets = 0; packets < 4; ) {
+	for (spin = 0; (QS_STATUS & 1) == 0; )
+		if (qs_n == 0 || ++spin > 800) return;
+	c = QS_CODE;
+	(void) QS_UNLOCK;
+	if (qs_n == 0 && (c & 8) == 0) continue;		/* out of sync */
+	qs_pk[qs_n++] = c;
+	len = (QS_STATUS & 0x10) ? 4 : 3;
+	if (qs_n < len) continue;
+	qs_n = 0;
+	packets++;
+	{
+		int dx = (signed char) qs_pk[1], dy = (signed char) qs_pk[2];
+
+		if (dx < -127) dx = -127;
+		if (dy < -127) dy = -127;
+		qs_btn = qs_pk[0] & 3;			/* bit 0 left, 1 right */
+		h = ql_mhead;
+		nh = (h + 4) & 0x1FF;
+		if (nh == ql_mtail) continue;		/* full */
+		e = &ql_mring[h];
+		e[0] = dx; e[1] = dy; e[2] = qs_btn; e[3] = 0;
+		ql_mhead = nh;
+	}
+  }
 }
 
 PRIVATE int mouse_buttons()
 {
-/* 1 = left, 2 = right, from the QIMI button register (0 = pressed) */
-  int b = *(volatile unsigned char *) 0x1BF9CL;
+/* 1 = left, 2 = right */
+  int b;
 
-  return (((b & 0x20) == 0) ? 1 : 0) | (((b & 0x10) == 0) ? 2 : 0);
+  switch (mouse_type) {
+    case MS_QIMSI:
+	return(qs_btn);
+    case MS_THOR:
+	b = TH_DATA;				/* PA3 left, PA4 right, 0 = pressed */
+	return(((b & 0x08) == 0 ? 1 : 0) | ((b & 0x10) == 0 ? 2 : 0));
+    default:
+	b = *(volatile unsigned char *) 0x1BF9CL;	/* QIMI, 0 = pressed */
+	return(((b & 0x20) == 0 ? 1 : 0) | ((b & 0x10) == 0 ? 2 : 0));
+  }
 }
 
-PRIVATE int mouse_start()
+PRIVATE int mouse_start(minor)
+int minor;
 {
+  if (minor > MS_THOR) return(ENXIO);
+  if (mouse_on && mouse_type != minor) return(EBUSY);
   if (!mouse_on) {
+	mouse_type = minor;
 	ql_mhead = ql_mtail = 0;
-	mouse_btn = mouse_buttons();
 	mlink[0] = 0;
-	mlink[1] = (long) mouserr;
-	(void) *(volatile char *) 0x1BFBEL;	/* acknowledge: the QIMI raises no interrupt before the first access */
-	if (qd_lxint((long) mlink) != 0) return(EIO);
+	mlink[1] = (long) (minor == MS_THOR ? thorerr : mouserr);
+	qs_n = qs_btn = 0;
+	if (minor == MS_QIMSI) {
+		while (QS_STATUS & 1) (void) QS_UNLOCK;	/* drop old bytes */
+	} else {
+		if (minor == MS_THOR) {
+			TH_CTL = 0;		/* select DDRA: all inputs */
+			TH_DATA = 0;
+			TH_CTL = 0x0F;		/* data register, CA1/CA2 pulses interrupt */
+			(void) TH_DATA;		/* clear flags */
+		} else
+			(void) *(volatile char *) 0x1BFBEL;	/* acknowledge: the QIMI raises no interrupt before the first access */
+		if (qd_lxint((long) mlink) != 0) {
+			if (minor == MS_THOR) TH_CTL = 0;
+			return(EIO);
+		}
+		mouse_irq = 1;
+	}
 	mouse_on = 1;
+	mouse_btn = mouse_buttons();
   }
   return(OK);
 }
 
-/* FIONREAD on /dev/mouse: 3 if a read would return a packet */
-PRIVATE int mouse_avail()
+/* FIONREAD on the mouse: 3 if a read would return a packet */
+PRIVATE int mouse_avail(minor)
+int minor;
 {
-  if (mouse_start() != OK) return(0);
+  if (mouse_start(minor) != OK) return(0);
+  if (mouse_type == MS_QIMSI) qimsi_poll();
   return((ql_mtail != ql_mhead || mouse_buttons() != mouse_btn) ? 3 : 0);
 }
 
@@ -477,12 +563,12 @@ register message *mp;
   int n, dx, dy, btn, any;
   unsigned short t;
 
-  if ((mp->DEVICE & 0xFF) != 0) return(ENXIO);
   if (mp->COUNT <= 0) return(0);
-  if (mouse_start() != OK) return(EIO);
+  if ((n = mouse_start(mp->DEVICE & 0xFF)) != OK) return(n);
   rp = proc_addr(mp->PROC_NR);
   user = umap(rp, D, (vir_bytes) mp->ADDRESS, (vir_bytes) mp->COUNT);
   if (user == 0) return(EINVAL);
+  if (mouse_type == MS_QIMSI) qimsi_poll();
   if (mp->m_type == DISK_WRITE) {	/* "reset" */
 	ql_mtail = ql_mhead;
 	return(mp->COUNT);
@@ -506,7 +592,7 @@ register message *mp;
 		any = 1;
 		t = (t + 4) & 0x1FF;
 	}
-	if (!any) {	/* the QIMI has no interrupt for the buttons: sample them */
+	if (!any) {	/* QIMI and Thor have no interrupt for the buttons: sample them */
 		int cur = mouse_buttons();
 
 		if (cur == btn) break;
@@ -531,7 +617,10 @@ register message *mp;
 {
 /* The last descriptor of a device that keeps state has been closed. */
   if (((mp->DEVICE >> 8) & 0xFF) == MAJ_VDU) { vdugfx(0); return(OK); }
-  if (((mp->DEVICE >> 8) & 0xFF) == MAJ_MOUSE) { mouse_off(); return(OK); }
+  if (((mp->DEVICE >> 8) & 0xFF) == MAJ_MOUSE) {
+	if (mouse_on && (mp->DEVICE & 0xFF) == mouse_type) mouse_off();
+	return(OK);
+  }
   return(do_qdos(mp));
 }
 

@@ -3,7 +3,16 @@ mgr, mgrstart - MGR window system on the QL screen
 
   mgrstart [mgr options]       (default: mgr -s /etc/mgrrc)
 
-  Needs the QIMI mouse (/dev/mouse) and 896 KB of RAM or more.
+  Needs a mouse and 896 KB of RAM or more.
+  Mouse: -M TYPE (or the environment MGRMOUSE=TYPE) chooses it, -m DEVICE gives
+  another device.  The same system image runs with any of them.
+    qimi (default)  QJump QIMI,           /dev/mouse
+    qimsi           QIMSI PS/2 interface, /dev/qimsi
+    thor            CST Thor mouse port,  /dev/thor (RAM below 1016 KB)
+    microsoft mousesystems3 mousesystems5 mmseries logitech
+                    serial mouse, 1200 baud on /dev/tty1 (ser1); -m /dev/tty2
+                    for ser2.  Mouse Systems is the one that fits the QL lines.
+  Examples: mgrstart -M qimsi    MGRMOUSE=thor mgrstart -s /etc/mgrrc2
   mgrstart starts the window server /usr/bin/mgr and the helper that
   launches the shells; the text console is switched off while MGR runs
   and comes back when it exits.
@@ -20,5 +29,5 @@ mgr, mgrstart - MGR window system on the QL screen
   Environment: MGRPLANES=g|r|gr  planes drawn (default gr),
   MGRQUIT=1  exit when the last window is closed.
   Clients (libmgr): bounce grid hilbert cycle walk show rotate zoom mgreyes grav
-  oclose stringart (mgreyes works; grav and stringart are not checked yet).
+  oclose stringart (all run in the emulator; zoom was not tried with a real icon file).
   See mgr/MGR4QL_MINIX.md in the source tree.

@@ -1,4 +1,4 @@
-/* mousetest [seconds]: reads /dev/mouse (QIMI) for some seconds (default 10) and prints each
+/* mousetest [seconds [device]]: reads /dev/mouse (QIMI; or /dev/qimsi, /dev/thor) for some seconds (default 10) and prints each
  * 3 byte packet as "P left right dx dy", then the totals "SUM dx dy". dy > 0 is up. */
 #include <sys/types.h>
 #include <fcntl.h>
@@ -16,8 +16,8 @@ char **argv;
 	int fd, n, i, left, right;
 	long sx = 0, sy = 0, end;
 
-	fd = open("/dev/mouse", O_RDONLY);
-	if (fd < 0) { printf("cannot open /dev/mouse\n"); return 1; }
+	fd = open(argc > 2 ? argv[2] : "/dev/mouse", O_RDONLY);
+	if (fd < 0) { printf("cannot open the mouse\n"); return 1; }
 	end = (long) time((time_t *) 0) + (argc > 1 ? atoi(argv[1]) : 10);
 	printf("ready\n");
 	fflush(stdout);

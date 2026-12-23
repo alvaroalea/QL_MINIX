@@ -1,7 +1,7 @@
 /*
  * Test of the QL libbitblit against a model that works pixel by pixel.
  * Builds on the host (gcc, any int size) and for Minix/QL (-mshort):
- *   test_bitblit [iterations [seed]]
+ *   test_bitblit [iterations [seed [cursor]]]     (cursor: only the pointer test)
  * Checks bit_blit (every operation, clipping, sub-bitmaps, overlapping source and
  * destination, memory/screen combinations and the three plane selections), bit_point,
  * bit_on, bit_line, bit_bytescroll and that nothing outside the bitmaps is touched.
@@ -33,7 +33,7 @@ struct prim {
 };
 static struct prim prims[NPRIM];
 /* static storage: the Minix heap is small and its malloc is fragile */
-static unsigned char rawpool[NPRIM][2048], modelpool[NPRIM][3500], savedpool[NPRIM][2048];
+static unsigned char rawpool[NPRIM][2048] __attribute__((aligned(4))), modelpool[NPRIM][3500], savedpool[NPRIM][2048];
 static unsigned char tmppool[90 * 70 + 1];
 static struct qldev dev;
 static long fails;
@@ -443,6 +443,47 @@ int iter;
   }
 }
 
+/* the pointer: ql_mouse_on / ql_mouse_off against the general blits MGR used before
+ * (OR the image, clear the mask) */
+extern int ql_mouse_on(), ql_mouse_off();
+static unsigned char iconpool[64];
+static unsigned char cursorbuf[2048];
+
+static void test_cursor(iter)
+int iter;
+{
+  struct prim *p = &prims[2];
+  BITMAP icon;
+  int it, i, x, y, inside, r;
+
+  icon.data = (DATA *) iconpool; icon.primary = &icon; icon.x0 = icon.y0 = 0;
+  icon.wide = 16; icon.high = 32; icon.depth = 1; icon.type = _STATIC;
+  icon.cache = 0; icon.color = 0; icon.id = 0; icon.deviceinfo = 0;
+  for (it = 0; it < iter; it++) {
+	fill(p); snapshot(p);
+	for (i = 0; i < 64; i++) iconpool[i] = (unsigned char) (rnd(3) ? rnd(256) : 0);
+	x = rnd(p->w + 20) - 10; y = rnd(p->h + 20) - 10;
+	if (rnd(2)) { x = rnd(p->w - 15); y = rnd(p->h - 15); }
+	inside = x >= 0 && y >= 0 && x + 16 <= p->w && y + 16 <= p->h;
+	r = ql_mouse_on(&p->bm, x, y, &icon);
+	if (planes != 3 || !inside) {
+		if (r || memcmp(p->bm.data, p->saved, (size_t) p->size)) fail("cursor refused", p, x, y);
+		continue;
+	}
+	if (!r) { fail("cursor not drawn", p, x, y); continue; }
+	memcpy(cursorbuf, p->bm.data, (size_t) p->size);
+	memcpy(p->bm.data, p->saved, (size_t) p->size);
+	bit_blit(&p->bm, x, y, 16, 16, 0xE, &icon, 0, 0);
+	bit_blit(&p->bm, x, y, 16, 16, 0x2, &icon, 0, 16);
+	if (memcmp(p->bm.data, cursorbuf, (size_t) p->size)) fail("cursor drawing", p, x, y);
+	memcpy(p->bm.data, cursorbuf, (size_t) p->size);
+	if (ql_mouse_on(&p->bm, x, y, &icon)) fail("cursor drawn twice", p, x, y);
+	if (!ql_mouse_off(&p->bm) || memcmp(p->bm.data, p->saved, (size_t) p->size)) fail("cursor restore", p, x, y);
+	if (ql_mouse_off(&p->bm)) fail("cursor off twice", p, x, y);
+	if (fails > 10) return;
+  }
+}
+
 int main(argc, argv)
 int argc;
 char **argv;
@@ -459,10 +500,12 @@ char **argv;
 	mkprim(0, 53, 31, 0);
 	mkprim(1, 33, 37, 0);
 	mkprim(2, 75, 41, 1);
+	if (argc > 3) { test_cursor(iter); printf("planes %d: %ld failures so far\n", pl, fails); continue; }
 	test_blit(iter);
 	test_points(iter / 4);
 	test_lines(iter / 2);
 	test_scroll(iter / 8);
+	test_cursor(iter / 4);
 	n += iter + iter / 4 + iter / 2 + iter / 8;
 	printf("planes %d: %ld failures so far\n", pl, fails);
   }

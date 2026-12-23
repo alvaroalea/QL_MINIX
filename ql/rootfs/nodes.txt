@@ -29,6 +29,8 @@ dev/rtc   c 9 0 0644
 dev/qdos   c 10 0 0600
 dev/vdu   c 11 0 0666
 dev/mouse c 12 0 0666
+dev/qimsi c 12 1 0666
+dev/thor c 12 2 0666
 dev/ttyp0 c 4 3 0666
 dev/ttyp1 c 4 4 0666
 dev/ttyp2 c 4 5 0666

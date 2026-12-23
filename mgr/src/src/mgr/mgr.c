@@ -61,6 +61,7 @@
 static struct timeval set_poll = { (long)0, (long)POLL_INT };
 static struct timeval set_poll_save;
 static char *mouse_dev = MOUSE_DEV;
+static int mouse_dev_given = 0;
 static char *mouse_type = NULL;
 BITMAP *pattern=&def_pattern;
 #ifdef MOVIE
@@ -266,6 +267,7 @@ int main(argc,argv) int argc; char **argv;
      /*{{{  m -- set mouse device*/
      case 'm':
           mouse_dev = optarg;
+          mouse_dev_given = 1;
           break;
      /*}}}  */
      /*{{{  M -- set mouse protocol type */
@@ -334,7 +336,7 @@ int main(argc,argv) int argc; char **argv;
      default:
      fprintf(stderr,"Usage: mgr ");
      fprintf(stderr,"[-d <level>]");
-     fprintf(stderr,"[-vx][-m <mouse>][-s <.rc file>][-F <default font>]\n");
+     fprintf(stderr,"[-vx][-m <mouse device>][-M <mouse type>][-s <.rc file>][-F <default font>]\n");
      fprintf(stderr,"           [-P <polling timeout>][-b <shell buffer>][-B <window buffer>]\n");
      fprintf(stderr,"           [-f <font directory>][-i <icon directory>][-S <frame buffer>]\n");
 #     ifdef MOVIE
@@ -382,6 +384,13 @@ int main(argc,argv) int argc; char **argv;
    font->ident = 0;
    /*}}}  */
    /*{{{  open the mouse*/
+#ifdef QLMINIX
+   /* the mouse type: -M, else MGRMOUSE (qimi, qimsi, thor, or a serial protocol);
+    * its device is the default one for the type unless -m gave one */
+   if (mouse_type == NULL && getenv("MGRMOUSE") && *getenv("MGRMOUSE"))
+      mouse_type = getenv("MGRMOUSE");
+   if (!mouse_dev_given) mouse_dev = ms_device(mouse_type, MOUSE_DEV);
+#endif
    if ((mouse=open(mouse_dev,O_RDWR)) <0) {
       perror("mgr: Can't find the mouse, or it is already in use.\n");
       exit(1);

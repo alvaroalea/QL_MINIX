@@ -87,10 +87,18 @@ char *strchr();
 #define MOUSE_ON(m,a,b)	{ if (!mouse_on) { mouse_on=1; MoUSE(m,a,b); }}
 #define MOUSE_OFF(m,a,b) { if (mouse_on) { mouse_on=0; MoUSE(m,a,b); }}
 #else
+#ifdef QLMINIX
+/* the pointer is drawn on the words of the screen (libbitblit/ql/bit_cursor.c); when that cannot
+ * be done (partly outside the screen, other plane selections) the general blits do it */
+extern int ql_mouse_on(), ql_mouse_off();
+#define MOUSE_ON(m,a,b) { if (!mouse_on) { mouse_on=1; if (!ql_mouse_on(m,a,b,m_rop)) { bit_blit(mouse_save,0,0,16,16,BIT_SRC,m,a,b); bit_blit(m,a,b,16,16,BIT_OR,m_rop,0,0); bit_blit(m,a,b,16,16,BIT_NAND,m_rop,0,16); } } }
+#define MOUSE_OFF(m,a,b) { if (mouse_on) { mouse_on=0; if (!ql_mouse_off(m)) bit_blit(m,a,b,16,16,BIT_SRC,mouse_save,0,0); } }
+#else
 /* turn on the mouse only if it is off */
 #define MOUSE_ON(m,a,b) { if (!mouse_on) { mouse_on=1; bit_blit(mouse_save,0,0,16,16,BIT_SRC,m,a,b); bit_blit(m,a,b,16,16,BIT_OR,m_rop,0,0); bit_blit(m,a,b,16,16,BIT_NAND,m_rop,0,16); } }
 /* turn off the mouse only if it is on */
 #define MOUSE_OFF(m,a,b) { if (mouse_on) { mouse_on=0; bit_blit(m,a,b,16,16,BIT_SRC,mouse_save,0,0); } }
+#endif
 #endif
 
 #define CLEAR(s,op)	bit_blit((s),0,0,BIT_WIDE(s),BIT_HIGH(s),op,0,0,0);

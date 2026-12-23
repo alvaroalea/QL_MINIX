@@ -31,7 +31,8 @@ and phase notes in `mgr/MGR4QL_MINIX.md`). It is in the QXL.WIN image
 (`/usr/bin/mgr`, `/usr/bin/mgrstart`, fonts/icons/menus in `/usr/mgr`), not in
 the floppy.
 
-Requirements: a QIMI mouse (`MOUSE = QIMI` in sQLux; no Pointer Environment)
+Requirements: a mouse (QIMI, QIMSI, Thor or serial, see "Choosing the mouse";
+in sQLux `MOUSE = QIMI`, `QIMSI` or `THOR`, with no Pointer Environment)
 and **at least 896 KB of RAM** (the server needs ~164 KB; it does not fit in
 640 KB). At most 8 windows.
 
@@ -57,6 +58,38 @@ window `TERM=mgr` (see `/etc/termcap`), so `vi`/`elvis` work. Clients such as
 inside a window. Test programs: `blitbench` (drawing speed), `test_bitblit`,
 `ptytest`, `mousetest`, `vdutest`. Timing tests need `SPEED = 1.0` (as in
 `minixmgr.ini`); use `SPEED = 0` for quick functional tests.
+
+### Choosing the mouse
+
+The kernel has the drivers of the three QL mice, so **the same image works
+with any of them**; MGR chooses by name, and only the chosen one is touched (the
+others have no interrupt server and no hardware access; they share the same
+512-byte ring; the three together cost about 770 bytes of kernel code).
+
+| type (`-M`) | hardware | device | sQLux |
+|---|---|---|---|
+| `qimi` (default) | QJump QIMI interface, interrupts | `/dev/mouse` | `MOUSE = QIMI` |
+| `qimsi` | QIMSI PS/2 interface in the ROM port (`$FED0-$FEDF`), polled | `/dev/qimsi` | `MOUSE = QIMSI` (replaces `ROMPORT`) |
+| `thor` | CST Thor mouse port (MC6821 PIA at `$FE040`), interrupts | `/dev/thor` | `MOUSE = THOR` (needs `RAMTOP` below 1016: use 896) |
+| `microsoft`, `mousesystems3`, `mousesystems5`, `mmseries`, `logitech` | serial mouse (MGR's original protocols), 1200 baud, raw | `/dev/tty1` (ser1; `-m /dev/tty2` for ser2) | `SER1 = <host device>` |
+
+```
+mgrstart                          # QIMI
+mgrstart -M qimsi                 # QIMSI (options of mgr go after mgrstart)
+mgrstart -M thor -s /etc/mgrrc2
+MGRMOUSE=qimsi mgrstart           # the same through the environment (-M wins)
+mgrstart -M mousesystems3         # serial mouse on ser1
+mgrstart -M mousesystems3 -m /dev/tty2
+```
+
+`-m` gives the device and `-M` the protocol. Only one mouse is active at a
+time (opening another one gives `EBUSY`). The QL serial lines are 8 bits: the
+Mouse Systems protocols (8 data bits) are the ones that fit; the Microsoft one
+(7 bits) is accepted but the line cannot be set to 7 bits. The serial and Thor
+mice have only been tried in sQLux (the Thor button wiring and the edge of the
+pulses are not known: left = PA3, right = PA4 and a rising edge are assumed);
+the QIMI is the one tried most. Test: `mousetest [seconds [device]]`, e.g.
+`mousetest 10 /dev/qimsi`.
 
 ## Boot: how it is defined
 
@@ -92,7 +125,7 @@ on `/usr` if it is mapped.
 | `/dev/rtc` | char | 9 | working | the QL clock (QDOS `MT.RCLCK`/`MT.SCLCK`): reading gives the time as decimal Unix seconds, writing sets it. Used by `qlrtc`. |
 | `/dev/qdos` | char | 10 | working | QDOS files through QDOS calls (one channel at a time, closed when the descriptor is closed): write `r NAME`, `w NAME` or `d NAME` to open, then read/write the data (a directory reads as raw 64-byte QDOS headers). Used by `qdos`. |
 | `/dev/vdu` | char | 11 | working | the screen for graphics programs (MGR): reading gives `row= col= base= stride= width= height= planes= mode= gfx=` (decimal; the QL screen is plain RAM at `base`, 512x256, 2 bit planes interleaved by bytes); writing `graphics` switches the text console off and clears the screen, `text` brings it back. The console is restored by itself when the last descriptor is closed (also if the process dies) and on a kernel panic. Test: `vdutest [die]`. |
-| `/dev/mouse` | char | 12 | working | the QIMI mouse (needs `MOUSE = QIMI` in sQLux or a real QIMI, and no Pointer Environment). The first access links an external interrupt server (MT.LXINT), the last close removes it. Reads return 3-byte Mouse Systems style packets: `0x80 \| 4 if left up \| 1 if right up \| 2`, dx, dy (signed bytes, dy > 0 = up), steps summed up to 127 per packet. A read with nothing new fails with `EAGAIN` (poll; the QIMI raises no interrupt for the buttons, so they are sampled at each read). Write `reset` to empty the queue. Test: `mousetest [seconds]`. |
+| `/dev/mouse`, `/dev/qimsi`, `/dev/thor` | char | 12 (minors 0, 1, 2) | working | the QL mice: QIMI (needs `MOUSE = QIMI` in sQLux or a real QIMI, and no Pointer Environment), QIMSI (PS/2, ROM port, read by polling when the device is read or polled) and Thor (MC6821 PIA). Only one can be open at a time (`EBUSY`). For QIMI and Thor the first access links an external interrupt server (MT.LXINT), the last close removes it. Reads return 3-byte Mouse Systems style packets: `0x80 \| 4 if left up \| 1 if right up \| 2`, dx, dy (signed bytes, dy > 0 = up), steps summed up to 127 per packet. A read with nothing new fails with `EAGAIN` (poll; the QIMI raises no interrupt for the buttons, so they are sampled at each read). Write `reset` to empty the queue. Test: `mousetest [seconds [device]]`. |
 | `/dev/ttypN`, `/dev/ptypN` (N = 0..7) | char | 4 (minors 3..10) and 13 (minors 32..39) | working | pseudo terminals (`NR_PTYS` in `tty.h`). The slave is an ordinary tty line (cooked/raw/cbreak, echo, DEL/`^\` signals, `stty`); a terminal emulator holds the master. Master reads block, or fail with `EAGAIN` with `O_NONBLOCK`; a read returns 0 (EOF) once the last descriptor of the slave is closed; closing the master sends SIGHUP to the slave's group; a master can be open only once (a second open fails with `EBUSY`). A process becomes the controlling process of a slave with the new `setsid()` system call (call 62) followed by `open()`. `ioctl(fd, FIONREAD, &n)` (new, ttys, ptys and `/dev/mouse`) gives the bytes that can be read at once. `ql/mgr/compat/select.c` builds `select()` on it. Test: `ptytest [vi]`. |
 | `/dev/fd0`..`fd3` | block | 2 | planned | whole floppy `flp1_`..`flp4_` (`*D2D`), 720K preset: 80 cyl, 2 heads, 9 sectors; read-only until geometry is set |
 | `/dev/sd0`..`sd7` | block | 3 | planned | QubIDE/hard-disk partitions `win1_`..`win8_` (`*W`) with a geometry utility |

@@ -20,7 +20,7 @@ savsr		= 68
 
 	.text
 	.globl	ql_start, k5, pollrt, pstub
-	.globl	mouserr, mlink, ql_mring, ql_mhead, ql_mtail
+	.globl	mouserr, thorerr, mlink, ql_mring, ql_mhead, ql_mtail
 	.globl	lock, unlock, restore, reboot, sizes
 
 | ---------------------------------------------------------------------------
@@ -227,6 +227,36 @@ mo2:	moveq	#0,d0			| buttons
 	bne	mo3
 	moveq	#1,d0
 mo3:	btst	#4,d1
+	bne	mo4
+	or.b	#2,d0
+	bra	mo4
+| ---------------------------------------------------------------------------
+| CST Thor mouse (MC6821 PIA A side at $FE040, IRQA = the same external
+| interrupt): same ring and same event as mouserr.  CRA bit 7 = X pulse, bit 6 =
+| Y pulse; reading the data register clears them and gives PA3 left, PA4 right
+| (0 = pressed), PA6 = 1 X goes left, PA7 = 1 Y goes down.
+thorerr:
+	move.b	0xfe044,d0		| CRA: which pulses
+	move.b	0xfe040,d1		| ORA: pins, clears the flags
+	moveq	#0,d2			| dx
+	btst	#7,d0
+	beq	th1
+	moveq	#1,d2
+	btst	#6,d1
+	beq	th1
+	moveq	#-1,d2
+th1:	moveq	#0,d3			| dy (up > 0)
+	btst	#6,d0
+	beq	th2
+	moveq	#1,d3
+	btst	#7,d1
+	beq	th2
+	moveq	#-1,d3
+th2:	moveq	#0,d0			| buttons
+	btst	#3,d1
+	bne	th3
+	moveq	#1,d0
+th3:	btst	#4,d1
 	bne	mo4
 	or.b	#2,d0
 mo4:	move.w	ql_mhead,d1

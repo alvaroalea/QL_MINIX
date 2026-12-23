@@ -32,7 +32,8 @@ diseño y notas de cada fase en `mgr/MGR4QL_MINIX.md`). Está en la imagen
 QXL.WIN (`/usr/bin/mgr`, `/usr/bin/mgrstart`, fuentes/iconos/menús en
 `/usr/mgr`), no en el disquete.
 
-Requisitos: un ratón QIMI (`MOUSE = QIMI` en sQLux; sin Pointer Environment) y
+Requisitos: un ratón (QIMI, QIMSI, Thor o serie, ver "Elegir el ratón"; en sQLux
+`MOUSE = QIMI`, `QIMSI` o `THOR`, sin Pointer Environment) y
 **al menos 896 KB de RAM** (el servidor necesita unos 164 KB; no cabe en
 640 KB). Máximo 8 ventanas.
 
@@ -59,6 +60,39 @@ al frente; botón derecho: menú de la ventana (`new window`, `redraw`,
 `blitbench` (velocidad de dibujo), `test_bitblit`, `ptytest`, `mousetest`,
 `vdutest`. Las pruebas de tiempos necesitan `SPEED = 1.0` (como en
 `minixmgr.ini`); usa `SPEED = 0` para pruebas funcionales rápidas.
+
+### Elegir el ratón
+
+El kernel lleva los controladores de los tres ratones del QL, así que **la misma
+imagen sirve para cualquiera**; MGR elige por nombre y solo se toca el elegido
+(los otros no tienen servidor de interrupción ni acceso al hardware, y comparten
+el mismo anillo de 512 bytes; los tres juntos suponen unos 770 bytes de código
+del kernel).
+
+| tipo (`-M`) | hardware | dispositivo | sQLux |
+|---|---|---|---|
+| `qimi` (por defecto) | interfaz QJump QIMI, con interrupciones | `/dev/mouse` | `MOUSE = QIMI` |
+| `qimsi` | interfaz PS/2 QIMSI en el puerto de ROM (`$FED0-$FEDF`), por sondeo | `/dev/qimsi` | `MOUSE = QIMSI` (sustituye a `ROMPORT`) |
+| `thor` | puerto de ratón del CST Thor (PIA MC6821 en `$FE040`), con interrupciones | `/dev/thor` | `MOUSE = THOR` (necesita `RAMTOP` por debajo de 1016: usa 896) |
+| `microsoft`, `mousesystems3`, `mousesystems5`, `mmseries`, `logitech` | ratón serie (los protocolos originales de MGR), 1200 baudios, en bruto | `/dev/tty1` (ser1; `-m /dev/tty2` para ser2) | `SER1 = <dispositivo del host>` |
+
+```
+mgrstart                          # QIMI
+mgrstart -M qimsi                 # QIMSI (las opciones de mgr van tras mgrstart)
+mgrstart -M thor -s /etc/mgrrc2
+MGRMOUSE=qimsi mgrstart           # lo mismo con el entorno (-M tiene preferencia)
+mgrstart -M mousesystems3         # ratón serie en ser1
+mgrstart -M mousesystems3 -m /dev/tty2
+```
+
+`-m` da el dispositivo y `-M` el protocolo. Solo hay un ratón activo a la vez
+(abrir otro da `EBUSY`). Las líneas serie del QL son de 8 bits: los protocolos
+Mouse Systems (8 bits de datos) son los que encajan; el de Microsoft (7 bits)
+se acepta pero la línea no se puede poner a 7 bits. Los ratones serie y Thor
+solo se han probado en sQLux (no se conoce el cableado de los botones del Thor
+ni el flanco de los pulsos: se supone izquierdo = PA3, derecho = PA4 y flanco de
+subida); el QIMI es el más probado. Prueba: `mousetest [segundos [dispositivo]]`,
+por ejemplo `mousetest 10 /dev/qimsi`.
 
 ## Arranque: cómo está definido
 
@@ -94,7 +128,7 @@ Cuando arranca el kernel, `/etc/rc` escribe `/etc/mtab` y monta `/dev/fm1` en
 | `/dev/rtc` | carácter | 9 | funciona | el reloj del QL (QDOS `MT.RCLCK`/`MT.SCLCK`): leer da la hora como segundos Unix en decimal, escribir la fija. Lo usa `qlrtc`. |
 | `/dev/qdos` | carácter | 10 | funciona | ficheros QDOS mediante llamadas QDOS (un canal a la vez, se cierra al cerrar el descriptor): escribe `r NOMBRE`, `w NOMBRE` o `d NOMBRE` para abrir y luego lee/escribe los datos (un directorio se lee como cabeceras QDOS de 64 bytes sin procesar). Lo usa `qdos`. |
 | `/dev/vdu` | carácter | 11 | funciona | la pantalla para programas gráficos (MGR): leer da `row= col= base= stride= width= height= planes= mode= gfx=` (decimal; la pantalla del QL es RAM normal en `base`, 512x256, 2 planos de bits entrelazados por bytes); escribir `graphics` apaga la consola de texto y borra la pantalla, `text` la devuelve. La consola se restaura sola al cerrarse el último descriptor (también si el proceso muere) y en un pánico del kernel. Prueba: `vdutest [die]`. |
-| `/dev/mouse` | carácter | 12 | funciona | el ratón QIMI (necesita `MOUSE = QIMI` en sQLux o un QIMI real, y sin Pointer Environment). El primer acceso engancha un servidor de interrupción externa (MT.LXINT), el último cierre lo quita. Las lecturas devuelven paquetes de 3 bytes estilo Mouse Systems: `0x80 \| 4 si izquierdo suelto \| 1 si derecho suelto \| 2`, dx, dy (bytes con signo, dy > 0 = arriba), con los pasos sumados hasta 127 por paquete. Una lectura sin novedades falla con `EAGAIN` (sondeo; el QIMI no genera interrupción para los botones, así que se muestrean en cada lectura). Escribe `reset` para vaciar la cola. Prueba: `mousetest [segundos]`. |
+| `/dev/mouse`, `/dev/qimsi`, `/dev/thor` | carácter | 12 (menores 0, 1, 2) | funciona | los ratones del QL: QIMI (necesita `MOUSE = QIMI` en sQLux o un QIMI real, y sin Pointer Environment), QIMSI (PS/2, puerto de ROM, se lee por sondeo al leer o sondear el dispositivo) y Thor (PIA MC6821). Solo uno puede estar abierto a la vez (`EBUSY`). En QIMI y Thor el primer acceso engancha un servidor de interrupción externa (MT.LXINT), el último cierre lo quita. Las lecturas devuelven paquetes de 3 bytes estilo Mouse Systems: `0x80 \| 4 si izquierdo suelto \| 1 si derecho suelto \| 2`, dx, dy (bytes con signo, dy > 0 = arriba), con los pasos sumados hasta 127 por paquete. Una lectura sin novedades falla con `EAGAIN` (sondeo; el QIMI no genera interrupción para los botones, así que se muestrean en cada lectura). Escribe `reset` para vaciar la cola. Prueba: `mousetest [segundos [dispositivo]]`. |
 | `/dev/ttypN`, `/dev/ptypN` (N = 0..7) | carácter | 4 (minors 3..10) y 13 (minors 32..39) | funciona | pseudo terminales (`NR_PTYS` en `tty.h`). El esclavo es una línea tty normal (cocinado/raw/cbreak, eco, señales DEL/`^\`, `stty`); un emulador de terminal tiene el maestro. Las lecturas del maestro bloquean, o fallan con `EAGAIN` con `O_NONBLOCK`; una lectura devuelve 0 (EOF) cuando se cierra el último descriptor del esclavo; cerrar el maestro envía SIGHUP al grupo del esclavo; un maestro solo se puede abrir una vez (la segunda apertura falla con `EBUSY`). Un proceso pasa a ser el proceso de control de un esclavo con la nueva llamada `setsid()` (llamada 62) seguida de `open()`. `ioctl(fd, FIONREAD, &n)` (nuevo, ttys, ptys y `/dev/mouse`) da los bytes que se pueden leer de golpe. `ql/mgr/compat/select.c` construye `select()` sobre ella. Prueba: `ptytest [vi]`. |
 | `/dev/fd0`..`fd3` | bloque | 2 | previsto | disquete completo `flp1_`..`flp4_` (`*D2D`), preajuste de 720K: 80 cilindros, 2 caras, 9 sectores; solo lectura hasta fijar la geometría |
 | `/dev/sd0`..`sd7` | bloque | 3 | previsto | particiones de QubIDE/disco duro `win1_`..`win8_` (`*W`) con una utilidad de geometría |

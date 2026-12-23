@@ -36,6 +36,10 @@ mgr|MGR window manager terminal emulation:\
 	:nd=\Er:se=\E0n:so=\E1n:ta=^I:ue=\E0n:up=\Eu:us=\E4n:ve=\Ev:vs=\EV:\
 	:ku=\E[A:kd=\E[B:kr=\E[C:kl=\E[D:
 
-# MGR window with the 6x8 font (/etc/mgrrc6: 85 columns x 30 lines)
+# MGR window with the 6x8 font (/etc/mgrrc6: 85 columns x 30 lines); a full copy: elvis does not follow tc=
 mgr85|MGR window, 85x30:\
-	:co#85:li#30:tc=mgr:
+	:am:bs:li#30:co#85:\
+	:al=\Ea:AL=\E%da:cd=\EC:ce=\Ec:cl=^L:cm=\E%r%d,%dM:cs=\E%d,%dt:\
+	:dc=\EE:dl=\Ed:DL=\E%dd:do=\Ef:ic=\EA:md=\E2n:me=\E0n:mr=\E1n:\
+	:nd=\Er:se=\E0n:so=\E1n:ta=^I:ue=\E0n:up=\Eu:us=\E4n:ve=\Ev:vs=\EV:\
+	:ku=\E[A:kd=\E[B:kr=\E[C:kl=\E[D:

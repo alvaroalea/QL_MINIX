@@ -27,5 +27,8 @@ extern int mfd;
 
 int get_ms_event(struct ms_event *ev);
 void ms_init(int screen_w, int screen_h, char *mouse_type);
+#ifdef QLMINIX
+char *ms_device(char *type, char *dflt);
+#endif
 
 #endif /* MOUSE_H */

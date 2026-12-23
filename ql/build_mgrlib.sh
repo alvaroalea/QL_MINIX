@@ -8,7 +8,7 @@ mkdir -p $O build/bin
 LG=$(m68k-linux-gnu-gcc -m68000 -mshort -print-libgcc-file-name)
 CF="-std=gnu89 -U__STDC__ -D_POSIX_SOURCE -D_MINIX -m68000 -mshort -ffreestanding -fno-pic -fno-ivopts -fno-tree-slsr -fno-tree-scev-cprop -fno-store-merging -fno-expensive-optimizations -fno-tree-ch -mstrict-align -O1 -w -DQL_ASM -I../src/include -I$B/ql -I$B/seqbitmap -Imgr/compat -I../mgr/usr/include -include sys/types.h"
 objs=
-for f in ql/ql ql/bit_blit ql/bit_on ql/bit_point ql/bit_line ql/bit_bytescr ql/bit_destroy bitmap/bit_alloc bitmap/bit_create bitmap/bit_open bitmap/bitmaphead seqbitmap/bit_load seqbitmap/bit_save seqbitmap/bitmapread seqbitmap/bitmapwrite; do
+for f in ql/ql ql/bit_blit ql/bit_on ql/bit_point ql/bit_line ql/bit_bytescr ql/bit_cursor ql/bit_destroy bitmap/bit_alloc bitmap/bit_create bitmap/bit_open bitmap/bitmaphead seqbitmap/bit_load seqbitmap/bit_save seqbitmap/bitmapread seqbitmap/bitmapwrite; do
 	o=$O/$(basename $f).o
 	m68k-linux-gnu-gcc $CF -c $B/$f.c -o $o || { echo "FAIL $f"; exit 1; }
 	objs="$objs $o"
