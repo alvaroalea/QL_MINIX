@@ -11,6 +11,10 @@ out=$(./build_cmds.sh $CMDS 2>&1); echo "$out" | grep -v '^ok' ; FAIL="$FAIL $(e
 ./build_scripts.sh >/dev/null
 for d in make ar m4 patch nroff indent bawk ic mined elvis de; do ./build_dir.sh $d | grep -v '^ok' && FAIL="$FAIL $d"; done
 for n in ctags ref virecover; do ONLY=$n ./build_dir.sh elvis -n $n | grep -v '^ok' && FAIL="$FAIL $n"; done
+# MGR window system (server, spawner, libraries, clients): see ../mgr/MGR4QL_MINIX.md
+./build_mgr.sh | grep -v '^build_mgr: ok\|^build_mgr: mgrstart ok' && FAIL="$FAIL mgr"
+./build_mgrlib.sh >/dev/null || FAIL="$FAIL mgrlib"
+./build_mgrclients.sh | grep -i 'fail' && FAIL="$FAIL mgrclients"
 # test programs used by the floppy root (/bin/bad) and the system tests
 CF="-std=gnu89 -U__STDC__ -D_POSIX_SOURCE -D_MINIX -m68000 -mshort -ffreestanding -fno-pic -fno-ivopts -fno-tree-slsr -fno-tree-scev-cprop -fno-store-merging -fno-expensive-optimizations -fno-tree-ch -mstrict-align -O2 -w -I../src/include"
 LG=$(m68k-linux-gnu-gcc -m68000 -mshort -print-libgcc-file-name)

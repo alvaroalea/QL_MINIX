@@ -258,6 +258,16 @@ PUBLIC int do_alarm()
   unsigned sec;
 
   sec = (unsigned) seconds;
+#if (MACHINE == QL)
+  /* alarm(0x8000 | n): sleep for n clock ticks (1/50 s): the alarm is set and the process
+   * paused in one step, so that the signal cannot come in between (select() of MGR). */
+  if (sec >= 0x8000) {
+	set_alarm_ticks(who, (long) (sec & 0x7FFF));
+	mp->mp_flags |= PAUSED;
+	dont_reply = TRUE;
+	return(OK);
+  }
+#endif
   r = set_alarm(who, sec);
   return(r);
 }
@@ -266,6 +276,19 @@ PUBLIC int do_alarm()
 /*===========================================================================*
  *				set_alarm				     *
  *===========================================================================*/
+PUBLIC int set_alarm_ticks(proc_nr, ticks)
+int proc_nr;
+long ticks;
+{
+/* alarm in clock ticks (QL, see do_alarm) */
+  m_sig.m_type = SET_ALARM;
+  m_sig.CLOCK_PROC_NR = proc_nr;
+  m_sig.DELTA_TICKS = ticks;
+  mproc[proc_nr].mp_flags |= ALARM_ON;
+  if (sendrec(CLOCK, &m_sig) != OK) panic("alarm er", NO_NUM);
+  return((int) m_sig.SECONDS_LEFT);
+}
+
 PUBLIC int set_alarm(proc_nr, sec)
 int proc_nr;			/* process that wants the alarm */
 unsigned sec;			/* how many seconds delay before the signal */

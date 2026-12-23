@@ -274,6 +274,15 @@ int iter;
 	dx = rnd(dm->wide + 40) - 20; dy = rnd(dm->high + 40) - 20;
 	sx = sm ? rnd(sm->wide + 40) - 20 : 0; sy = sm ? rnd(sm->high + 40) - 20 : 0;
 	if (sm == dm && rnd(2)) { sx = dx + rnd(9) - 4; sy = dy + rnd(5) - 2; }	/* near: real overlap */
+	if (rnd(3) == 0) {	/* small and inside both bitmaps: what drawing a character looks like */
+		w = 1 + rnd(8); h = 1 + rnd(12);
+		if (w > dm->wide) w = dm->wide;
+		if (h > dm->high) h = dm->high;
+		if (sm && w > sm->wide) w = sm->wide;
+		if (sm && h > sm->high) h = sm->high;
+		dx = rnd(dm->wide - w + 1); dy = rnd(dm->high - h + 1);
+		if (sm) { sx = rnd(sm->wide - w + 1); sy = rnd(sm->high - h + 1); }
+	}
 	op = rnd(16);
 	if (rnd(10) == 0) op |= 0x30;	/* the colour bits are ignored */
 

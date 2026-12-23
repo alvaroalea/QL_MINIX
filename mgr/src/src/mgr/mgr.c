@@ -123,8 +123,10 @@ proc_mouse(mouse)
 int mouse;
    {
    int dx, dy;
-   register int button, done = 0;
+   register int button, done = 0, more;
 
+   /* the cursor is erased/redrawn once for a whole run of packets that
+      do not change the buttons (each redraw costs several ms on a QL) */
    do {
       button = mouse_get(mouse,&dx,&dy);
       MOUSE_OFF(screen,mousex,mousey);
@@ -136,8 +138,12 @@ int mouse;
          do_button( button );
          done++;
          }
+#ifdef QLMINIX
+      else if ((more = mouse_count())) continue; /* more queued: draw later */
+#endif
       MOUSE_ON(screen,mousex,mousey);
-      } while (mouse_count() && !done);
+      more = mouse_count();
+      } while (more && !done);
    return(done);
    }
 /*}}}  */
@@ -183,8 +189,14 @@ FD_SET_DIFF( fd_set *target, fd_set *left, fd_set *right) {
 
 
 /*{{{  main*/
+#ifdef QLMINIX
+char *heap0;
+#endif
 int main(argc,argv) int argc; char **argv;
    {
+#ifdef QLMINIX
+   heap0 = (char *) sbrk(0);
+#endif
    register WINDOW *win;		/* current window to update */
    register int i;			/* counter */
    register int count;			/* # chars read from shell */
@@ -477,10 +489,10 @@ int main(argc,argv) int argc; char **argv;
 
 #ifdef QLMINIX
       if (getenv("MGRDEBUG")) {
-         static char *lastbrk, *firstbrk;
+         static char *lastbrk;
+         extern char *heap0;
          char *b = (char *) sbrk(0);
-         if (!firstbrk) firstbrk = b;
-         if (b != lastbrk) { fprintf(stderr,"heap end %lu, grown by %lu since the loop started\r\n",(unsigned long)b,(unsigned long)(b-firstbrk)); lastbrk = b; }
+         if (b != lastbrk) { fprintf(stderr,"heap used %lu bytes\r\n",(unsigned long)(b-heap0)); lastbrk = b; }
       }
       if (active == (WINDOW *) 0 && getenv("MGRQUIT")) { _quit(); exit(0); }	/* test aid: leave when the last window is gone */
 #endif

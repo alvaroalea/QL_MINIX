@@ -1,0 +1,4 @@
+font 1 sail6x8
+window 0 0 85c 30c 1
+shell /bin/sh
+done

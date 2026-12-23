@@ -16,15 +16,23 @@ int qlstrcasecmp(const char *a, const char *b)
 	}
 }
 
-/* busy wait in CPU ticks (50 Hz): there is no sub-second sleep in Minix 1.5 */
+/* sleep in clock ticks (1/50 s): alarm(0x8000 | n) is the call added to MM for this; it sets the
+ * alarm and pauses in one step.  SIGALRM needs a handler or the process would be killed. */
+static void tick_nop(int sig) { }
+
+void ql_sleep_ticks(int n)
+{
+	signal(SIGALRM, tick_nop);	/* Minix 1.5 resets a handler to the default when it has run */
+	if (n < 1) n = 1;
+	if (n > 0x7FFF) n = 0x7FFF;
+	alarm(0x8000U | (unsigned) n);
+}
+
 void usleep(unsigned long us)
 {
-	struct tms t;
-	long end, now;
+	long n = (long) ((us * 50UL + 999999UL) / 1000000UL);
 
-	times(&t);
-	end = (long) t.tms_utime + (long) t.tms_stime + (long) ((us * 50UL + 999999UL) / 1000000UL);
-	do { times(&t); now = (long) t.tms_utime + (long) t.tms_stime; } while (now < end);
+	while (n > 0) { int k = n > 0x7FFF ? 0x7FFF : (int) n; ql_sleep_ticks(k); n -= k; }
 }
 
 /* MM (changed for MGR) signals the group of -pid; SIGSTOP/SIGCONT do not exist */

@@ -50,6 +50,7 @@ extern int do_ksig();
 extern int do_pause();
 extern int do_signal();
 extern int set_alarm();
+extern int set_alarm_ticks();
 extern void sig_proc();
 
 /* trace.c */

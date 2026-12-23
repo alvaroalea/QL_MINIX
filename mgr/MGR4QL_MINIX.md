@@ -590,6 +590,17 @@ ticks. Plan: reutilizar/generalizar esa compat (moverla a `ql/lib` o enlazar
 - **Memoria** (RAM libre ≈512 KB con 917 KB): `-s 0x14000` (80 KB) era demasiado; con `MGRHEAP=0x8000` el servidor ocupa unos 190 KB. Con servidor + spawner + 1 `sh` quedan ≈250 KB libres: `elvis` (155 KB) cabe solo si el shell de login se sustituye con `exec`. En el escalón de 640 KB no cabría ni el servidor: reducir en la fase 7 (heap real, iconos compilados, ventanas más pequeñas).
 - No probado por script: crear una ventana barriendo un rectángulo con el menú (el rectángulo elástico se dibuja; la ventana pedida era demasiado pequeña).
 
+### Fase 7 (parcial): rendimiento y memoria
+
+- **Medidas** (`blitbench`, sQLux `SPEED = 1.0`; incluyen ~0,66 ms de sobrecarga fija): scroll de 8 filas de una ventana de 480x192: 482 / 1244 ms (`bit_bytescroll` / `bit_blit`) -> ~102 ms; borrar la ventana 592 -> 60 ms; carácter 8x8 alineado 4,0 -> 1,6 ms, desplazado 7,2 -> 1,9 ms. Sin acelerar: cursor 16x16 (11 ms) y copia desplazada pantalla a pantalla (74 ms).
+- **Ensamblador** (`libbitblit/ql/ql_asm.s`, `-DQL_ASM`): `ql_copyrows` / `ql_fillrows` con `movem`; `bit_blit` los usa para SRC/CLR/SET sin desplazamiento (los bytes de borde por el código general) y `bit_bytescroll` también. `bit_blit` procesa las filas por trozos de 64 bytes con un búfer de fuente, sin multiplicaciones largas, y tiene una ruta rápida para un carácter (<= 8 píxeles, memoria -> pantalla). El test del host (`test_bitblit.sh`, con `ql_asmhost.c` como versión en C de las rutinas y casos "tipo carácter") y el de Minix (11250 comprobaciones) pasan; las mutaciones se detectan.
+- **`select` sin espera activa**: MM acepta `alarm(0x8000 | n)` = dormir n ticks (alarma y pausa en un solo paso, sin carrera). `select()` y `usleep()` de `ql/mgr/compat` duermen 1 tick por vuelta; Minix 1.5 reinicia el manejador tras cada señal, por lo que se reinstala cada vez. CPU de `mgr` en reposo: 0:38 -> 0:00.
+- **Memoria**: heap real de `mgr` ~14 KB con 2 ventanas; `MGRHEAP` por defecto 0x8000 (heap + pila; con 0x6000 se pisa la memoria de los procesos vecinos y los shells mueren con "Illegal instruction", sin MMU). La pantalla de inicio con el globo (40 KB de datos) se sustituye por el aviso de copyright de Bellcore dibujado como texto (`mgr/src/src/mgr/qlcopyright.c`): datos 44 -> 4 KB, binario 150 -> 111 KB (total en memoria ~140 KB).
+- **6x8 / 85 columnas**: `font 1 sail6x8` + `window 0 0 85c 30c 1` (`/etc/mgrrc6`) da una ventana de 85 columnas; funciona; termcap `mgr85` (`TERM=mgr85`; `elvis` sin probar con 85 columnas).
+- **Cursor del ratón**: `proc_mouse` (`mgr.c`) borra y redibuja el cursor una sola vez por ráfaga de paquetes sin cambio de botones (antes, una vez por paquete: 4 blits de 16x16 cada vez). Probado: 60 paquetes seguidos, sin rastros.
+- **Escalón de 640 KB: no cabe**. Con `RAMTOP=640` Minix arranca con Memory=527K, MINIX=399K y Free=128K; el servidor `mgr` ocupa ~148 KB en memoria (111 KB de fichero + heap/pila 32 KB), así que `mgrstart` no arranca ni con una ventana. Bajar el heap no basta (con 0x6000 ya hay corrupción) y la caché del FS son solo 48 bloques. En 640 KB queda el modo texto; el entorno gráfico requiere el escalón de 896 KB o más.
+- Pendiente (optimización opcional): copia desplazada pantalla a pantalla (74 ms para 100x50), y cursor 16x16 (11 ms por dibujo, aunque ahora se dibuja menos veces).
+
 ## 16. Siguiente paso
 
-Fase 7: rendimiento y memoria (medir heap real de `mgr`, blit/scroll en ensamblador, fuente 6x8, `select` en el kernel en vez de espera activa).
+Fase 7 cerrada. Pasar a la fase 8 (integración: `build_usr.sh`, imágenes, documentación).
