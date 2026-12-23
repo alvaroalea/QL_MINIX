@@ -49,8 +49,8 @@ int m_getevent(int timeout, int *keypress, char *eventstr, size_t eventstrsize)
   FD_SET(fileno(m_termin),&readfds);
   /*}}}  */
   /*{{{  compute timeval struct*/
-  timeoutval.tv_sec=timeout/1000;
-  timeoutval.tv_usec=(timeout%1000)*1000;
+  timeoutval.tv_sec=timeout/1000;	/* long arithmetic: int is 16 bits on the QL */
+  timeoutval.tv_usec=(long)(timeout%1000)*1000L;
   /*}}}  */
   if ((n=select(32,&readfds,(fd_set*)0,(fd_set*)0,&timeoutval))>=0)
   {

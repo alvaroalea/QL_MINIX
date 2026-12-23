@@ -81,3 +81,12 @@ int setvbuf(FILE *fp, char *buf, int mode, size_t size)
 	else if (buf) setbuf(fp, buf);
 	return 0;
 }
+
+/* random()/srandom(): the Minix libc has only rand() (15 bits) */
+static long ql_seed = 1;
+void srandom(seed) unsigned seed; { ql_seed = seed; }
+long random()
+{
+  ql_seed = ql_seed * 1103515245L + 12345L;
+  return (ql_seed >> 8) & 0x7FFFFFL;
+}

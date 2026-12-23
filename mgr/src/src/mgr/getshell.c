@@ -122,6 +122,11 @@ int get_command(argv,file) char **argv; int *file;
    char *name;
    char *shell = getenv("SHELL");
    char *arg[2];
+#ifdef QLMINIX
+   /* new windows start login (override with MGRSHELL, e.g. MGRSHELL=/bin/sh) */
+   shell = getenv("MGRSHELL");
+   if (shell == (char *) 0 || *shell == '\0') shell = "/bin/login";
+#endif
    /*}}}  */
 
    if (argv == (char **) 0 )

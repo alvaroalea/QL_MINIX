@@ -9,14 +9,12 @@
 /*}}}  */
 
 /*{{{  isqrt*/
-#define N_BITS 32
-#define MAX_BIT ((N_BITS+1)/2-1)
-
-static unsigned int isqrt(unsigned int x)
+/* long arithmetic: int may be 16 bits (Minix/QL) */
+static unsigned int isqrt(unsigned int x0)
 {
-  register unsigned int xroot, m2, x2;
+  register unsigned long xroot, m2, x2, x = x0;
 
-  xroot=0; m2=1<<MAX_BIT*2;
+  xroot=0; m2=1UL<<30;
   do
   {
     x2=xroot+m2;
@@ -26,8 +24,8 @@ static unsigned int isqrt(unsigned int x)
       x-=x2; xroot+=m2;
     }
   } while (m2>>=2);
-  if (xroot<x) return xroot+1;
-  return xroot;
+  if (xroot<x) return (unsigned int) (xroot+1);
+  return (unsigned int) xroot;
 }
 /*}}}  */
 /*{{{  clean*/

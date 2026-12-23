@@ -1,0 +1,24 @@
+mgr, mgrstart
+mgr, mgrstart - MGR window system on the QL screen
+
+  mgrstart [mgr options]       (default: mgr -s /etc/mgrrc)
+
+  Needs the QIMI mouse (/dev/mouse) and 896 KB of RAM or more.
+  mgrstart starts the window server /usr/bin/mgr and the helper that
+  launches the shells; the text console is switched off while MGR runs
+  and comes back when it exits.
+  Startup files (-s FILE):
+    window X Y W H [font]    new window (W, H in pixels; 60c = characters)
+    font N NAME              font number N = /usr/mgr/font/NAME
+    shell CMD                program of the window (default /bin/login)
+    done                     create the last window
+  Examples: /etc/mgrrc (one 60x24 window), /etc/mgrrc2 (two windows),
+  /etc/mgrrc6 (85x30 with the 6x8 font; use TERM=mgr85).
+  Mouse: left = system menu on the background / raise a window,
+  right = window menu (new window, redraw, quit...).
+  Windows have TERM=mgr (see /etc/termcap), so vi and elvis work.
+  Environment: MGRPLANES=g|r|gr  planes drawn (default gr),
+  MGRQUIT=1  exit when the last window is closed.
+  Clients (libmgr): bounce grid hilbert cycle walk show rotate zoom mgreyes grav
+  oclose stringart (mgreyes works; grav and stringart are not checked yet).
+  See mgr/MGR4QL_MINIX.md in the source tree.

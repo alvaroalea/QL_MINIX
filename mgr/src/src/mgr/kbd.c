@@ -78,7 +78,7 @@ int time;		/* time in 100'th of seconds */
   new.it_interval.tv_sec = 0L;
   new.it_interval.tv_usec = 0L;
   new.it_value.tv_sec = time/100;
-  new.it_value.tv_usec = (time%100) * 10000;
+  new.it_value.tv_usec = (long)(time%100) * 10000L;
 
   setitimer(ITIMER_REAL,&new,&old);
 }

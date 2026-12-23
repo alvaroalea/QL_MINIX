@@ -31,6 +31,7 @@ int select(int nfds, fd_set *rd, fd_set *wr, fd_set *ex, struct timeval *tv)
 	if (nfds > FD_SETSIZE) nfds = FD_SETSIZE;
 	if (tv) {
 		limit = (tv->tv_sec * 1000000L + tv->tv_usec) * 50L / 1000000L;	/* ticks */
+		if (limit < 0) limit = 0;		/* a bad (negative) timeout: poll once, never block */
 		if (limit == 0 && (tv->tv_sec || tv->tv_usec)) limit = 1;
 		t0 = 0;
 	}

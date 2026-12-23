@@ -587,7 +587,7 @@ ticks. Plan: reutilizar/generalizar esa compat (moverla a `ql/lib` o enlazar
 - **libmgr y clientes**: `ql/build_mgrclients.sh` genera `build/mgr/libmgr.a` y los clientes `grid bounce hilbert cycle walk show set_console`; `qltermios.c` da `tcgetattr/tcsetattr` sobre sgtty y `qlcompat.c` `setvbuf`. Probado: `grid` dibuja la cuadrícula en la ventana.
 - **TERM=mgr**: entrada `mgr` (60x24) en `/etc/termcap`; `elvis` funciona dentro de una ventana (texto, `~`, cursor). Pendiente: el cursor tras `Esc` aparecía en otra línea (revisar `cm=\E%r%d,%dM`).
 - **/usr/mgr** (`mkusr.sh`): fuentes (apeaus-8x8, sail6x8, tiny4x7, vga-rom-8x8, cp850-8x8, is8859-1-8x8, apeaus-8x14), iconos y menús.
-- **Memoria** (RAM libre ≈512 KB con 917 KB): `-s 0x14000` (80 KB) era demasiado; con `MGRHEAP=0x8000` el servidor ocupa unos 190 KB. Con servidor + spawner + 1 `sh` quedan ≈250 KB libres: `elvis` (155 KB) cabe solo si el shell de login se sustituye con `exec`. En el escalón de 640 KB no cabría ni el servidor: reducir en la fase 7 (heap real, iconos compilados, ventanas más pequeñas).
+- **Memoria** (RAM libre ≈512 KB con 917 KB): `-s 0x14000` (80 KB) era demasiado; con `MGRHEAP=0x8000` (ahora 0xC000) el servidor ocupa unos 190 KB. Con servidor + spawner + 1 `sh` quedan ≈250 KB libres: `elvis` (155 KB) cabe solo si el shell de login se sustituye con `exec`. En el escalón de 640 KB no cabría ni el servidor: reducir en la fase 7 (heap real, iconos compilados, ventanas más pequeñas).
 - No probado por script: crear una ventana barriendo un rectángulo con el menú (el rectángulo elástico se dibuja; la ventana pedida era demasiado pequeña).
 
 ### Fase 7 (parcial): rendimiento y memoria
@@ -601,6 +601,20 @@ ticks. Plan: reutilizar/generalizar esa compat (moverla a `ql/lib` o enlazar
 - **Escalón de 640 KB: no cabe**. Con `RAMTOP=640` Minix arranca con Memory=527K, MINIX=399K y Free=128K; el servidor `mgr` ocupa ~148 KB en memoria (111 KB de fichero + heap/pila 32 KB), así que `mgrstart` no arranca ni con una ventana. Bajar el heap no basta (con 0x6000 ya hay corrupción) y la caché del FS son solo 48 bloques. En 640 KB queda el modo texto; el entorno gráfico requiere el escalón de 896 KB o más.
 - Pendiente (optimización opcional): copia desplazada pantalla a pantalla (74 ms para 100x50), y cursor 16x16 (11 ms por dibujo, aunque ahora se dibuja menos veces).
 
+### Fase 8 (hecha, 2026-12-23): integración
+
+- `ql/build_usr.sh` llama a `build_mgr.sh`, `build_mgrlib.sh` y `build_mgrclients.sh`; `mkusr.sh` instala `/usr/mgr` (fuentes, iconos, menús) y `mgr`, `mgrstart` y los clientes van a `/usr/bin`; `/etc/mgrrc*` y el termcap (`mgr`, `mgr85`) vienen de `ql/rootfs`.
+- `build/minix.win` regenerada (`./mkwin 16 2 12`) y probada: arranca, `mgrstart` abre la ventana, `ls /bin` y el ratón funcionan. `ql/minixmgr.ini` arranca esa imagen con QIMI.
+- Documentación: sección MGR del README, página `man mgr` (`ql/doc/man/mgr.txt`) y este plan. El comando se llama `mgrstart` (no `startmgr`).
+- El disco de 720 KB no incluye MGR (decisión del usuario: solo imágenes de disco duro).
+
+### Después de la fase 8: clientes y errores de 16 bits
+
+- Nuevos clientes compilados (`build_mgrclients.sh`): `mgreyes`, `grav`, `oclose`, `stringart`, `rotate`, `zoom` (este con `vfprintf`/`doprintf` de `ql/lib`, solo enlazado en `zoom`). Cada ventana arranca `/bin/login` (`MGRSHELL` lo cambia) y `login` conserva el `TERM` recibido.
+- `mgreyes` salía en blanco por **dos causas**: (1) el heap de `mgr` (0x8000) se agotaba al reservar el bitmap de 240x192 (5760 bytes): `bit_alloc` devolvía NULL y una copia con origen NULL rellena de unos; ahora `MGRHEAP` es **0xC000**; (2) `m_getevent` calculaba `(timeout%1000)*1000` en 16 bits (100 ms desbordaba), `select` lo tomaba por "sin límite" y el cliente se bloqueaba; corregido con `long` (también en `is_mgr_term.c`, `kbd.c`, y `select()` trata un tiempo negativo como 0). `mgreyes` ya sigue al ratón.
+- `Scalex/Scaley/Scalexy` de `window.h` multiplicaban en `int` (16 bits) antes de dividir por `GMAX`: ahora en `long`.
+- `grav` y `stringart` siguen sin comprobar.
+
 ## 16. Siguiente paso
 
-Fase 7 cerrada. Pasar a la fase 8 (integración: `build_usr.sh`, imágenes, documentación).
+Fases 0-8 hechas. Queda la fase 9 (extras: color, otros ratones, optimizaciones opcionales de la fase 7) y el commit, que se hace cuando el usuario lo pida.

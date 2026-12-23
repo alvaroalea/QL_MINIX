@@ -46,6 +46,7 @@
 #include <sgtty.h>
 #include <signal.h>
 #include <string.h>
+#include <stdlib.h>
 #include <pwd.h>
 #include <unistd.h>
 #include <utmp.h>
@@ -62,12 +63,13 @@ char user[32];
 char logname[35];
 char home[64];
 char shell[64];
+char term[32];
 char *env[] = {
   user,
   logname,
   home,
   shell,
-  "TERM=minix",
+  term,
   NULL
 };
 
@@ -303,6 +305,12 @@ char *argv[];
 	strcat(logname, name);
 	strcpy(home, "HOME=");
 	strcat(home, pwd->pw_dir);
+	/* keep the caller's TERM (e.g. mgr in a MGR window), default minix */
+	strcpy(term, "TERM=");
+	if (getenv("TERM") != (char *) NULL && strlen(getenv("TERM")) < 24)
+		strcat(term, getenv("TERM"));
+	else
+		strcat(term, "minix");
 	strcpy(shell, "SHELL=");
 	strcat(shell, sh);
 

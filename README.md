@@ -1,5 +1,8 @@
 # Minix 1.5 → Sinclair QL
 
+[![English](https://img.shields.io/badge/Language-English-blue)](README.md)
+[![Español](https://img.shields.io/badge/Language-Español-red)](README.es.md)
+
 Base: Minix-ST 1.5 (`src/`), 68000, no MMU. Target: QL (68008), Gold Card,
 Super Gold Card (68020), sQLux. 640 KB – 4 MB RAM.
 
@@ -20,6 +23,40 @@ sqlux -f ql/minixwin.ini    # boots from win1 = build/minix.win
 ```
 
 Log in as `root` (no password).
+
+## MGR (graphical windows)
+
+The `QL_MINIX/mgr/` tree holds a port of the MGR window system (plan, design
+and phase notes in `mgr/MGR4QL_MINIX.md`). It is in the QXL.WIN image
+(`/usr/bin/mgr`, `/usr/bin/mgrstart`, fonts/icons/menus in `/usr/mgr`), not in
+the floppy.
+
+Requirements: a QIMI mouse (`MOUSE = QIMI` in sQLux; no Pointer Environment)
+and **at least 896 KB of RAM** (the server needs ~164 KB; it does not fit in
+640 KB). At most 8 windows.
+
+```
+ql/build_usr.sh                 # also builds mgr, libbitblit, libmgr and the clients
+ql/mkwin 16 2 12                # rebuild build/minix.win with MGR included
+sqlux -f ql/minixmgr.ini        # win1 = build/minix.win, 1 MB RAM, QIMI mouse
+```
+
+Log in as `root` and run:
+
+```
+mgrstart                        # = mgrstart mgr -s /etc/mgrrc : one 60x24 window with /bin/sh
+mgrstart -s /etc/mgrrc2         # two windows
+mgrstart -s /etc/mgrrc6         # one 85x30 window with the 6x8 font (TERM=mgr85)
+```
+
+Every window starts `/bin/login` (set `MGRSHELL=/bin/sh` to skip it, or use `shell` in the startup file); `login` keeps the `TERM` it receives, so it stays `mgr`. `mgrstart` switches the text console off (`/dev/vdu`) and restores it when
+MGR exits. Left button: system menu on the background / raise a window;
+right button: window menu (`new window`, `redraw`, `quit`...). Inside a
+window `TERM=mgr` (see `/etc/termcap`), so `vi`/`elvis` work. Clients such as
+`bounce`, `grid`, `hilbert`, `cycle`, `walk`, `show`, `rotate`, `zoom`, `mgreyes`, `grav`, `oclose` and `stringart` use `libmgr` from
+inside a window. Test programs: `blitbench` (drawing speed), `test_bitblit`,
+`ptytest`, `mousetest`, `vdutest`. Timing tests need `SPEED = 1.0` (as in
+`minixmgr.ini`); use `SPEED = 0` for quick functional tests.
 
 ## Boot: how it is defined
 

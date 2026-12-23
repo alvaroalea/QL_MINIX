@@ -22,7 +22,7 @@ fd_set set;
 struct timeval tv;
 
   tv.tv_sec = ms / 1000;
-  tv.tv_usec = (ms % 1000) * 1000;
+  tv.tv_usec = (long)(ms % 1000) * 1000L;
   FD_ZERO( &set);
   FD_SET( fd, &set);
   return select( fd + 1, &set, NULL, NULL, &tv);
