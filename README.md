@@ -22,7 +22,8 @@ ql/mkwin TOTAL ROOT USR     # QXL.WIN hard-disk image build/minix.win (sizes in 
 sqlux -f ql/minixwin.ini    # boots from win1 = build/minix.win
 ```
 
-Log in as `root` (no password).
+Log in as **`root`, which has no password** (on purpose: type the name at `login:`
+and press Enter), or as `user`, password `resu`.
 
 ## MGR (graphical windows)
 
@@ -125,7 +126,7 @@ on `/usr` if it is mapped.
 
 | Device | Type | Major | Status | Description |
 |---|---|---|---|---|
-| `/dev/fm0`..`fm15` | block | 7 | working | a QDOS file used as a Minix V1 file system (loopback). Works on emulators and real hardware. Served by the FLOPPY task slot (`src/kernel/qlio.c`). |
+| `/dev/fm0`..`fm15` | block | 7 | working | a QDOS file used as a Minix V1 file system (loopback). Works on emulators; not tested on a real QL yet. Served by the FLOPPY task slot (`src/kernel/qlio.c`). |
 | `/dev/qlctl` | char | 8 | working | text control of the fm mappings: reading lists them, writing `fmN NAME` maps and `fmN` unmaps (`fmap`); it also has the geometry and write permission of `fd` and `sd` (`dskgeom`). |
 | `/dev/rtc` | char | 9 | working | the QL clock (QDOS `MT.RCLCK`/`MT.SCLCK`): reading gives the time as decimal Unix seconds, writing sets it. Used by `qlrtc`. |
 | `/dev/qdos` | char | 10 | working | QDOS files through QDOS calls (one channel at a time, closed when the descriptor is closed): write `r NAME`, `w NAME` or `d NAME` to open, then read/write the data (a directory reads as raw 64-byte QDOS headers). Used by `qdos`. |
@@ -194,7 +195,7 @@ fmap -q N             exit 0 if /dev/fmN is mapped, 1 if not (used by /etc/rc)
 ## Users
 
 Minix has users and groups (kernel, `login`, `passwd`, `su`, `id`, `chown`, `chgrp`).
-The images come with `root` (no password: set one with `passwd`) and `user`, password
+The images come with `root` (without a password on purpose; `passwd` sets one if you want it) and `user`, password
 `resu`, group `users`, home `/home/user`, with `/usr/games` in its `PATH`.
 
 ```

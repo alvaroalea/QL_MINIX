@@ -1,6 +1,6 @@
 # Minix/QL: pending work
 
-Status as of 2026-12-18. Everything marked as done has been tested **only in
+Status as of 2026-12-27. Everything marked as done has been tested **only in
 sQLux** (Minerva 1.98 and the JS ROM); nothing has been tested on a real QL yet.
 
 ## Done (summary)
@@ -93,7 +93,7 @@ Pending:
 
 `adduser`, `deluser`, `addgroup`, `delgroup`, `groups`, `newgrp`; `user`/`resu` in the
 images. `crypt()` read past the end of its bit array (the last character of the hash
-depended on the stack): fixed. Pending: `root` has no password.
+depended on the stack): fixed. `root` has no password on purpose (see README.md).
 
 Login accounting (2026-12-27): the images have `/etc/utmp` (emptied by `/etc/rc` at boot) and
 `/usr/adm/wtmp`, so `who`, `users` and `last` work (they are in `/usr/bin`, not in the floppy).
@@ -117,8 +117,6 @@ its pipe with `O_NONBLOCK` because of this.
   real problem is that the mapped file does not exist).
 - `ioctl` on block devices returns `ENOTTY` in `fs`; not needed now, but it
   limits future options.
-- `printroot` looks for the root among the `/dev` nodes; with `fdX`/`sdX` their
-  nodes will have to be created in `nodes.txt`.
 
 ## Known bugs
 
@@ -145,9 +143,6 @@ its pipe with `O_NONBLOCK` because of this.
   with `-O0` instead (`build_cmds.sh`). Check new commands with a grep of the `-S` output.
   `sed.c` also needed forward `static` declarations (and `memcmp` renamed
   `sedmemcmp`). Other miscompiles may exist; GCC 12 untested.
-- Building with `-O2` breaks `df` (`getname` does not split the `mtab` line).
-  Avoided with `-O0` (`build_cmds.sh`, list `df|fmap`). The responsible
-  optimization has not been found; other commands may have similar problems.
 - "`cat /etc/mtab` fails the first time" in the user's emulator: this was the
   bitmap bug (already fixed). **Confirm in their emulator** with a fresh WIN.
 - `ls -l /etc` was not displayed properly in the test output; check it.
@@ -181,8 +176,9 @@ State: `cc` (cpp -> c68 -> as68 -> ld) works inside Minix at 1024 KB, including 
 sources (ed.c, 41 KB: cpp and c68 OK; as68 + link of the full ed.c still to be confirmed, it takes over an hour
 in sQLux).  Missing to rebuild everything on the QL:
 - [ ] Confirm `cc -c ed.c` + `cc -o edx ed.o` end to end (as68/ld with 58 KB of .s), and time it.
-- [ ] `ar` (create/replace/list archives) in C for Minix; today `libc.a` is built on the PC with `tools/mkar.py`.
-- [ ] `make` for Minix (the tree has no Makefiles in use: `build*.sh` are host shell scripts).
+- [ ] `ar` is in `/usr/bin`; check that `ld` accepts the archives it writes (today `libc.a` is built on the PC
+      with `tools/mkar.py`).
+- [ ] `make` is in `/usr/bin`; write the Makefiles (the tree has none in use: `build*.sh` are host shell scripts).
 - [ ] Rebuild libc (`ql/lib` + `src/lib`) and some commands on the target and compare with the PC objects.
 - [ ] Kernel, mm, fs, init built on the target (they need gcc `-mshort`-like 16 bit int semantics from c68 `-int=16`,
       check assembler files `qlmpx.s`, `qlsys.s`, `lgcc.s`, which use GNU `as` syntax: port to as68/vasm syntax).
@@ -253,7 +249,7 @@ Known problems / to do:
 
 - `README.md` now documents the devices, `qlboot` options, `fmap`, `mkdisk.sh`
   and `mkwin`. The findings (big-endian bitmaps, 32 KB per-object limit, the
-  `-O2` problem in `df`) still have to be added to `ql/doc/DEVEL.md`.
+  `-mshort` miscompiles) are in `ql/doc/DEVEL.md`.
 - Project memory: device plan in
   `~/.claude/projects/-home-alvaro-src-QL-MINIX/memory/project_block_device_plan.md`.
 - Self hosting of the boot image (goal: build toolchain and Minix on the QL itself): `tools/mkimage.py`

@@ -23,7 +23,8 @@ ql/mkwin TOTAL ROOT USR     # imagen de disco duro QXL.WIN build/minix.win (tama
 sqlux -f ql/minixwin.ini    # arranca desde win1 = build/minix.win
 ```
 
-Entra como `root` (sin contraseña).
+Entra como **`root`, que no tiene contraseña** (a propósito: basta con escribir el nombre en
+`login:` y pulsar Enter), o como `user`, contraseña `resu`.
 
 ## MGR (ventanas gráficas)
 
@@ -129,7 +130,7 @@ Cuando arranca el kernel, `/etc/rc` escribe `/etc/mtab` y monta `/dev/fm1` en
 
 | Dispositivo | Tipo | Major | Estado | Descripción |
 |---|---|---|---|---|
-| `/dev/fm0`..`fm15` | bloque | 7 | funciona | un fichero QDOS usado como sistema de ficheros Minix V1 (loopback). Funciona en emuladores y en hardware real. Lo atiende el hueco de la tarea FLOPPY (`src/kernel/qlio.c`). |
+| `/dev/fm0`..`fm15` | bloque | 7 | funciona | un fichero QDOS usado como sistema de ficheros Minix V1 (loopback). Funciona en emuladores; aún no se ha probado en un QL real. Lo atiende el hueco de la tarea FLOPPY (`src/kernel/qlio.c`). |
 | `/dev/qlctl` | carácter | 8 | funciona | control en texto de las asociaciones fm: leer las lista, escribir `fmN NOMBRE` asocia y `fmN` desasocia (`fmap`); también tiene la geometría y el permiso de escritura de `fd` y `sd` (`dskgeom`). |
 | `/dev/rtc` | carácter | 9 | funciona | el reloj del QL (QDOS `MT.RCLCK`/`MT.SCLCK`): leer da la hora como segundos Unix en decimal, escribir la fija. Lo usa `qlrtc`. |
 | `/dev/qdos` | carácter | 10 | funciona | ficheros QDOS mediante llamadas QDOS (un canal a la vez, se cierra al cerrar el descriptor): escribe `r NOMBRE`, `w NOMBRE` o `d NOMBRE` para abrir y luego lee/escribe los datos (un directorio se lee como cabeceras QDOS de 64 bytes sin procesar). Lo usa `qdos`. |
@@ -198,7 +199,7 @@ fmap -q N             sale con 0 si /dev/fmN está asociado, con 1 si no (lo usa
 ## Usuarios
 
 Minix tiene usuarios y grupos (kernel, `login`, `passwd`, `su`, `id`, `chown`,
-`chgrp`). Las imágenes traen `root` (sin contraseña: ponle una con `passwd`) y `user`,
+`chgrp`). Las imágenes traen `root` (sin contraseña a propósito; `passwd` le pone una si quieres) y `user`,
 contraseña `resu`, grupo `users`, directorio `/home/user`, con `/usr/games` en el `PATH`.
 
 ```

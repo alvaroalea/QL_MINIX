@@ -15,7 +15,7 @@ cc -> cpp -> c68 -> as68 -> ld  (+ /usr/lib/{crtso.o,c68rt.o,libc.a})
 | `c68` | C68 4.5 compiler, m68k + ACK output only, soft float | `xtc68/c68` | 141 KB |
 | `as68` | Sozobon jas, ACK syntax, writes Minix a.out objects | `xtc68/as68` | 30 KB |
 | `ld` | links objects and `ar` archives into a Minix executable | `ld/ld.c` | 12 KB |
-| `cc` | sh script: `cc [-c -S -E -o -D -I -U -l] file.c/.s/.o` | `devel/cc` | 1 KB |
+| `cc` | driver, in C: `cc [-c -S -E -o -D -I -U -l] file.c/.s/.o` | `devel/cc.c` (old sh version: `devel/cc.sh`) | 9 KB |
 | `as` | trimmed vasm, GNU syntax (reads `gcc -S`), see `AS_LD.md` | `vasm` | 168 KB |
 
 `as68` replaces `as` for the compiler: it is 5x smaller and needs far less RAM
@@ -87,7 +87,7 @@ Minix job in 12 KB.
   120 KB (`ASSTACK`): a 9 KB `.s` with many doubles needs more than 60 KB in
   as68.  Run at RAMTOP 1024 (917 KB, 545 KB free); 768 does not fit c68.
 * The Minix `sh` dies ("out of string space", then a fault) on `continue` in
-  a `while` loop (hit with the first version of `cc -S`): `devel/cc` uses
+  a `while` loop (hit with the first version of `cc -S`): the old `devel/cc.sh` used
   `if/else` instead.  Running `cc` from a script with `| head` also crashed
   `sh` once, typed commands are fine.
 

@@ -1,7 +1,9 @@
-# `de` and `mdb`: what they are and what they imply (not ported yet)
+# `de` (ported) and `mdb` (not ported yet): what they are and what they imply
 
-Both programs are in `src/commands/de` and `src/commands/mdb`. Neither is built
-or installed. This note explains what each one does and what porting it means.
+Both programs are in `src/commands/de` and `src/commands/mdb`. `de` was ported on
+2026-12-19 (`build_dir.sh de`, installed in `/usr/bin`, page `man de`; port notes in
+`DEVEL.md`). `mdb` is neither built nor installed. This note explains what each one does
+and what porting `mdb` means.
 
 ## de - Minix disk editor (Terrence Holm, 1989)
 
@@ -12,10 +14,8 @@ for a string, and recover deleted files (`de -r file`: find the old i-node,
 follow its zone numbers, write the blocks to a new file).
 
 What it needs from the system:
-- a block device it can `open`/`lseek`/`read`/`write` (here `/dev/fm0`,
-  `/dev/fm1`..., later `/dev/fdN` and `/dev/sdN`), which means **it would
-  already work on the `fmX` devices**; only direct floppy/hard-disk access
-  (step 5 of the device plan) is missing for real disks;
+- a block device it can `open`/`lseek`/`read`/`write`: it works on `/dev/fmN`;
+  `/dev/fdN` and `/dev/sdN` exist since 2026-12-23 but `de` has not been tried on them;
 - the terminal: `ioctl(TIOCGETP/TIOCSETP/TIOCSETC)` raw mode (supported) and
   termcap cursor addressing (`/etc/termcap`, entry `minix`, now provided);
 - file system layout: V1 (same as ours). Recovery relies on two small kernel/FS
@@ -24,9 +24,8 @@ What it needs from the system:
   not applied here, so only `de -r` would be limited, not the editor.
 
 Risks: it writes to a device with no safety net (a wrong write can destroy the
-root file system) and it is only useful with an unmounted device. It is not
-hardware dependent in the sense of `mdb`; the pending part is deciding how it
-is used with `fdX`/`sdX`.
+root file system) and it is only useful with an unmounted device. To write
+to `fdN`/`sdN` they need `dskgeom DEV -w` first.
 
 ## mdb - Minix debugger (Bruce D. Szablak)
 

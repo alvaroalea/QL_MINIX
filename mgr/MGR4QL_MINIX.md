@@ -1,6 +1,12 @@
-# MGR para Minix/QL: plan de ataque
+# MGR para Minix/QL: plan y estado
 
-Estado: **plan** (2026-12-22). Nada de esto está implementado todavía.
+Estado (2026-12-27): **funciona en sQLux**. Fases 0-8 hechas; de la 9 están los ratones, el
+cursor rápido y la copia desplazada, y falta el color. No se ha probado en un QL real. El uso
+está en el README y en `man mgr`; el detalle de cada fase, en el §15.
+
+Los apartados 1 a 12 son el **plan original** (2026-12-22) y se conservan como referencia:
+hablan en futuro y algunas cosas se hicieron de otra manera (manda lo que dicen el §13 y el §15).
+
 Fuente analizada: `mgr/` (MGR 0.69, Linux/Sun, Broman/Haardt/Uhler, ~320 KB de C
 en el servidor, 123 fuentes, iconos, menús, clientes de ejemplo). Documentación:
 `mgr/MGR-HOWTO.txt`, `mgr/src/Versions/README.Coh` (port a Coherent, el más
@@ -590,7 +596,7 @@ ticks. Plan: reutilizar/generalizar esa compat (moverla a `ql/lib` o enlazar
 - **Memoria** (RAM libre ≈512 KB con 917 KB): `-s 0x14000` (80 KB) era demasiado; con `MGRHEAP=0x8000` (ahora 0xC000) el servidor ocupa unos 190 KB. Con servidor + spawner + 1 `sh` quedan ≈250 KB libres: `elvis` (155 KB) cabe solo si el shell de login se sustituye con `exec`. En el escalón de 640 KB no cabría ni el servidor: reducir en la fase 7 (heap real, iconos compilados, ventanas más pequeñas).
 - No probado por script: crear una ventana barriendo un rectángulo con el menú (el rectángulo elástico se dibuja; la ventana pedida era demasiado pequeña).
 
-### Fase 7 (parcial): rendimiento y memoria
+### Fase 7 (hecha, 2026-12-23): rendimiento y memoria
 
 - **Medidas** (`blitbench`, sQLux `SPEED = 1.0`; incluyen ~0,66 ms de sobrecarga fija): scroll de 8 filas de una ventana de 480x192: 482 / 1244 ms (`bit_bytescroll` / `bit_blit`) -> ~102 ms; borrar la ventana 592 -> 60 ms; carácter 8x8 alineado 4,0 -> 1,6 ms, desplazado 7,2 -> 1,9 ms. Sin acelerar: cursor 16x16 (11 ms) y copia desplazada pantalla a pantalla (74 ms).
 - **Ensamblador** (`libbitblit/ql/ql_asm.s`, `-DQL_ASM`): `ql_copyrows` / `ql_fillrows` con `movem`; `bit_blit` los usa para SRC/CLR/SET sin desplazamiento (los bytes de borde por el código general) y `bit_bytescroll` también. `bit_blit` procesa las filas por trozos de 64 bytes con un búfer de fuente, sin multiplicaciones largas, y tiene una ruta rápida para un carácter (<= 8 píxeles, memoria -> pantalla). El test del host (`test_bitblit.sh`, con `ql_asmhost.c` como versión en C de las rutinas y casos "tipo carácter") y el de Minix (11250 comprobaciones) pasan; las mutaciones se detectan.
@@ -627,4 +633,9 @@ ticks. Plan: reutilizar/generalizar esa compat (moverla a `ql/lib` o enlazar
 
 ## 16. Siguiente paso
 
-Fases 0-8 hechas y de la 9 los ratones, el cursor y la copia desplazada. Queda del 9 el color, y el commit, que se hace cuando el usuario lo pida.
+Fases 0-8 hechas y de la 9 los ratones, el cursor y la copia desplazada. Quedan el color y la
+prueba en un QL real.
+
+Después (2026-12-27): `mgrstart` anota en `utmp`/`wtmp` la salida de las ventanas y recoge los
+procesos terminados. Antes quedaban `<defunct>`: una señal no interrumpe a un proceso
+bloqueado en una tubería (`do_unpause` de `src/fs/pipe.c`), así que ahora lee con `O_NONBLOCK`.

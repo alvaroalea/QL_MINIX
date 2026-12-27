@@ -143,13 +143,14 @@ Build/compile gotchas found:
 `ql/build_cmds.sh name...`, `ql/build_sh.sh` (sh, -O0) and `ql/mkroot.sh`
 (builds `disk_minix/minix_root`, a Minix V1 file system in a QDOS file).
 Run with `sqlux -f ql/minix.ini` (maps `ql/disk_minix` as flp1; `boot` there
-does `EXEC flp1_qlboot`).  About 14 s later: banner, `/etc/rc`, `login:`;
+does `EXEC flp1_qlboot`; options go in the BASIC variable `M$`).  About 14 s later: banner, `/etc/rc`, `login:`;
 `root` (no password) gives `# `.  Verified: ls, cat, echo, pwd, fork/exec/wait,
 sbrk, disk reads from the QDOS file, console I/O, and serial ports.
 
 I/O design (`src/kernel/qlio.c`, replaces the FLOPPY task slot):
-- disk: `/dev/fd0` = QDOS file `<prefix>minix_root`, `fd1` = `<prefix>minix_usr`
-  (read/written with IO.FSTRG/IO.SSTRG + FS.POSAB).
+- disk: `/dev/fm0` = QDOS file `<prefix>minix_root`, `fm1` = `<prefix>minix_usr`
+  (read/written with IO.FSTRG/IO.SSTRG + FS.POSAB).  Since 2026-12-23 `/dev/fdN` and
+  `/dev/sdN` are whole floppies and QubIDE partitions by sectors (`do_sect`, see `TODO.md`).
 - console: `qlvdu.c` draws 64x32 text straight into screen memory.  Keys are
   read from QDOS' keyboard queue: the task points SV_KEYQ (0x2804C) at a
   private 64-byte queue and pops codes from it on every tick (QDOS inserts
@@ -188,8 +189,8 @@ Gotchas found on the way (all fixed; keep in mind for new code):
   -mstrict-align.
 
 Not done yet / ideas: 68020 (Super Gold Card) exception frames are untested on
-real hardware; BASIC (job 0) still sees keystrokes; qdos host-side tools; unmodified password handling
-(`root` has no password in `rootfs/etc/passwd`).
+real hardware; BASIC (job 0) still sees keystrokes; qdos host-side tools.  `root` has no password in
+`rootfs/etc/passwd` on purpose.
 
 ## Porting more commands (2026-12-19)
 
@@ -206,6 +207,10 @@ GCC -mshort pitfalls found while porting (check every new source):
   arithmetic: `*(char *)((long)p - 1L)`. libc's `malloc.c` had it (see `TODO.md`).
 - An object (array/struct) larger than 32767 bytes does not compile ("exceeds maximum object
   size"): `mref` NSYMS, `whatsnew` HEAP_LINES, `nroff` MACBUF were reduced.
+- `df`, `dd`, `more`, `readfs`, `fmap` and `date` are built with `-O0` (`build_cmds.sh`): the same fold
+  broke them at `-O2`, e.g. `df` did not split the `mtab` line.
+- Minix file systems made on the PC need their bitmaps in the 68000's big-endian word order
+  (`tools/mkminixfs.py`); with the other order zones in use are allocated again.
 - Names that clash with libc functions silently link to the program's variable:
   `whatsnew` had `char *index[]` (renamed `lineindex`), `cal` had a static function used before
   its definition.
