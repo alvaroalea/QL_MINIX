@@ -4,3 +4,9 @@ if /bin/fmap -q 1
 then
 	/bin/mount /dev/fm1 /usr
 fi
+if /bin/ramsize -q
+then
+	/bin/mkfs /dev/ram `/bin/ramsize`
+	/bin/mount /dev/ram /tmp
+	/bin/chmod 777 /tmp
+fi

@@ -112,6 +112,7 @@ characters; without it, or empty, the defaults are used.
 |---|---|
 | `root=fmN` | `/dev/fmN` is the root file system (default `fm0`); also `fdN` and `sdN` |
 | `fmN=NAME` | map `/dev/fmN` to the QDOS file `NAME` (N = 0..15) |
+| `ram=NN` | RAM disk of NN KB, formatted and mounted on `/tmp` at boot (default 0: none) |
 | `NAME` | anything without `=` is the name of the Minix image to load |
 
 Defaults: `fm0` = `<dev>minix_root`, `fm1` = `<dev>minix_usr` (only if that
@@ -120,7 +121,11 @@ file exists), where `<dev>` is the device `minix_img` was found on.
 `QLBOOT_ARGS='root=fm1 fm1=win1_minix_root' ql/mkwin 16 2 12`.
 
 After the kernel starts, `/etc/rc` writes `/etc/mtab` and mounts `/dev/fm1`
-on `/usr` if it is mapped.
+on `/usr` if it is mapped. If there is a RAM disk (`ram=NN`) it also formats
+`/dev/ram` and mounts it on `/tmp`; its contents are lost at power off.
+`ramsize` prints its size. `qlboot` refuses a size that leaves less than 160 KB
+for programs: with `RAMTOP` 768 the limit is about 90 KB; MGR and the compiler
+need much more free memory.
 
 ## Block and control devices
 

@@ -116,6 +116,7 @@ parámetros del EXEC (`EXEC flp1_qlboot;"..."`) ya no se lee. `M$` admite hasta
 |---|---|
 | `root=fmN` | `/dev/fmN` es el sistema de ficheros raíz (por defecto `fm0`); también `fdN` y `sdN` |
 | `fmN=NOMBRE` | asocia `/dev/fmN` al fichero QDOS `NOMBRE` (N = 0..15) |
+| `ram=NN` | disco RAM de NN KB, formateado y montado en `/tmp` al arrancar (por defecto 0: ninguno) |
 | `NOMBRE` | cualquier cosa sin `=` es el nombre de la imagen de Minix a cargar |
 
 Por defecto: `fm0` = `<dev>minix_root`, `fm1` = `<dev>minix_usr` (solo si ese
@@ -124,7 +125,11 @@ fichero existe), donde `<dev>` es el dispositivo en el que se encontró
 `QLBOOT_ARGS='root=fm1 fm1=win1_minix_root' ql/mkwin 16 2 12`.
 
 Cuando arranca el kernel, `/etc/rc` escribe `/etc/mtab` y monta `/dev/fm1` en
-`/usr` si está asociado.
+`/usr` si está asociado. Si hay disco RAM (`ram=NN`), también formatea
+`/dev/ram` y lo monta en `/tmp`; su contenido se pierde al apagar. `ramsize`
+muestra su tamaño. `qlboot` rechaza un tamaño que deje menos de 160 KB para
+programas: con `RAMTOP` 768 el límite es de unos 90 KB; MGR y el compilador
+necesitan mucha más memoria libre.
 
 ## Dispositivos de bloque y de control
 

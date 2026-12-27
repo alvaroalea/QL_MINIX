@@ -162,9 +162,10 @@ its pipe with `O_NONBLOCK` because of this.
 
 ## Memory and RAM disk
 
-- RAM disk: `bp_ramsize` is 0 today. Allow choosing the size from `qlboot`
-  (`ram=NN`), and in `rc` do `mkfs /dev/ram N` + `mount /dev/ram /tmp`.
-  Free memory after boot: 286 KB (MINIX = 371 KB).
+- RAM disk: done 2026-12-27. `ram=NN` in `M$` sets `bp_ramsize` (default 0); `rc` asks
+  `ramsize`, formats `/dev/ram` and mounts it on `/tmp`.
+- `sh` said `ls: not found` when there was no memory for the program: MM answers `EAGAIN` and
+  the shell went on with the rest of the `PATH`. Now it says `not enough memory`.
 - **Fixed 2026-12-27: memory corruption after `fork`.** `cp_mess` (`src/kernel/proc.c`) cut the
   distance to the shadow image to 16 bits, so with a shadow more than 32 KB away the message
   went to other memory. With `ram=88` it hit the cached i-node of `/etc` and nobody could log in.

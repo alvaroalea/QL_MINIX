@@ -8,6 +8,8 @@
 #include <stdlib.h>
 
 #define MINIMAL_RESERVE	0x10000UL	/* left free for QDOS: heap and slave blocks */
+#define MIN_FREE	160		/* KB that ram=NN has to leave free for programs */
+#define MAX_RAM		16383		/* KB, limit of the file system server */
 #define NR_FM		16		/* /dev/fm0..fm15 (see qlio.c) */
 #define FM_NAMELEN	40
 #define DEV_FM0		0x700		/* root device number of /dev/fm0 */
@@ -21,6 +23,7 @@
  *		or fdN / sdN: a whole floppy / QubIDE partition
  *   fmN=NAME	map /dev/fmN to the QDOS file NAME (default: fm0 = <dev>minix_root,
  *		fm1 = <dev>minix_usr, <dev> being where minix_img was found)
+ *   ram=NN	size of the RAM disk /dev/ram in KB (default 0: none); /etc/rc mounts it on /tmp
  *   NAME	anything else is the name of the Minix image to load
  */
 static char cmd[256];
@@ -28,6 +31,7 @@ static char *imgname;
 static char fmname[NR_FM][FM_NAMELEN];
 static int fmset[NR_FM];
 static unsigned int rootdev = DEV_FM0;
+static unsigned int ramsize;		/* KB */
 
 extern char *_sys_var;		/* system variables (C runtime, from MT.INF) */
 
@@ -125,6 +129,12 @@ static int parse_args(void)
 				printf("qlboot: root=%s: use fm0..fm15, fd0..fd3 or sd0..sd7\n", eq); return -1;
 			}
 			rootdev = DEV_FM0 + n;
+		} else if (!strcmp(p, "ram")) {
+			n = strlen(eq);
+			if (n < 1 || n > 5 || (int)strspn(eq, "0123456789") != n || atoi(eq) > MAX_RAM) {
+				printf("qlboot: ram=%s: use the size in KB, 0..%d\n", eq, MAX_RAM); return -1;
+			}
+			ramsize = atoi(eq);
 		} else if (!strncmp(p, "fm", 2) && p[2] && (n = atoi(p + 2)) >= 0 && n < NR_FM) {
 			if (strlen(eq) >= FM_NAMELEN) { printf("qlboot: %s too long\n", eq); return -1; }
 			strcpy(fmname[n], eq);
@@ -209,6 +219,15 @@ int main(void)
 	/* the block is [got, got+size): align to a click */
 	base = (got + 255) & ~255UL;
 	top = (got + size) & ~255UL;
+	if (ramsize) {
+		long most = (long)((top - base - memlen) / 1024) - MIN_FREE;
+
+		if ((long)ramsize > most) {
+			if (most > 0) printf("qlboot: ram=%u is too big, the most here is %ld\n", ramsize, most);
+			else printf("qlboot: not enough memory for a RAM disk\n");
+			return 1;
+		}
+	}
 	memset((void *)base, 0, top - base);
 
 	if (fread((void *)base, 1, loadlen, f) != loadlen) {
@@ -233,6 +252,8 @@ int main(void)
 		unsigned int dev = rootdev;
 		bp[0] = bp[2] = dev >> 8;
 		bp[1] = bp[3] = dev & 0xFF;
+		bp[4] = ramsize >> 8;		/* bp_ramsize */
+		bp[5] = ramsize & 0xFF;
 	}
 	printf("qlboot: image %s, base=%lx top=%lx, root=%x, starting Minix\n", name, base, top, rootdev);
 

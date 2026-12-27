@@ -1,0 +1,11 @@
+ramsize, ram
+ramsize - size of the RAM disk
+
+  ramsize       print the size of /dev/ram in KB
+  ramsize -q    print nothing
+
+  The exit status is 0 if there is a RAM disk, 1 if not.
+  The size is set at boot, in SuperBASIC, before the EXEC:
+    M$="ram=64"
+  /etc/rc then formats it and mounts it on /tmp.  What is in
+  it is lost at power off.

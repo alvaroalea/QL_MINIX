@@ -572,6 +572,9 @@ char *c, **v, **envp;
 		case ENOMEM:
 			return("program too big");
 
+		case EAGAIN:	/* MM has no hole for it; do not go on to say "not found" */
+			return("not enough memory");
+
 		case E2BIG:
 			return("argument list too long");
 
