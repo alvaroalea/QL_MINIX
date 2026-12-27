@@ -24,7 +24,7 @@ T=$(mktemp -d); trap 'rm -rf $T' EXIT
 ./mkroot.sh $((ROOT * 1024)) $T/minix_root >/dev/null
 if [ $USR -gt 0 ]; then
 	./mkusr.sh $T/usr
-	python3 tools/mkminixfs.py $T/minix_usr $((USR * 1024)) $((USR * 256)) $T/usr >/dev/null
+	python3 tools/mkminixfs.py $T/minix_usr $((USR * 1024)) $((USR * 256)) $T/usr usrperms.txt >/dev/null
 fi
 # QLBOOT_ARGS (optional) goes to qlboot, e.g. QLBOOT_ARGS='root=fm1 fm1=win1_minix_root'
 echo "10 EXEC win1_qlboot${QLBOOT_ARGS:+;\"$QLBOOT_ARGS\"}" > $T/boot

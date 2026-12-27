@@ -189,6 +189,23 @@ fmap -q N             sale con 0 si /dev/fmN está asociado, con 1 si no (lo usa
 `N` puede ser `N`, `fmN` o `/dev/fmN`. Ejemplo: `fmap 2 win1_data` y luego
 `mount /dev/fm2 /mnt`.
 
+## Usuarios
+
+Minix tiene usuarios y grupos (kernel, `login`, `passwd`, `su`, `id`, `chown`,
+`chgrp`). Las imágenes traen `root` (sin contraseña: ponle una con `passwd`) y `user`,
+contraseña `resu`, grupo `users`, directorio `/home/user`, con `/usr/games` en el `PATH`.
+
+```
+adduser [-n] [-u uid] [-g grupo] [-d home] [-s shell] [-c "nombre"] NOMBRE
+deluser [-r] NOMBRE          -r: borra también su directorio
+addgroup [-g gid] GRUPO      grupo nuevo;  addgroup USUARIO GRUPO: lo mete en él
+delgroup GRUPO               lo borra;  delgroup USUARIO GRUPO: saca al usuario
+groups [NOMBRE]              grupos de un usuario
+newgrp [GRUPO]               sigue con otro grupo (un proceso solo tiene uno)
+```
+Los propietarios y permisos de los ficheros de las imágenes están en
+`ql/rootfs/nodes.txt` y `ql/usrperms.txt` (`ruta p modo uid gid`).
+
 ## Tamaño de la consola (`cols`)
 
 La consola tiene dos tamaños, que se eligen en tiempo de ejecución:

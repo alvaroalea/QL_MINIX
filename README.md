@@ -186,6 +186,23 @@ fmap -q N             exit 0 if /dev/fmN is mapped, 1 if not (used by /etc/rc)
 `N` may be `N`, `fmN` or `/dev/fmN`. Example: `fmap 2 win1_data` then
 `mount /dev/fm2 /mnt`.
 
+## Users
+
+Minix has users and groups (kernel, `login`, `passwd`, `su`, `id`, `chown`, `chgrp`).
+The images come with `root` (no password: set one with `passwd`) and `user`, password
+`resu`, group `users`, home `/home/user`, with `/usr/games` in its `PATH`.
+
+```
+adduser [-n] [-u uid] [-g group] [-d home] [-s shell] [-c "name"] NAME
+deluser [-r] NAME            -r: remove the home directory too
+addgroup [-g gid] GROUP      new group;  addgroup USER GROUP: put USER in it
+delgroup GROUP               remove it;  delgroup USER GROUP: take USER out
+groups [NAME]                groups of a user
+newgrp [GROUP]               go on with another group (a process has only one)
+```
+Owners and modes of the files in the images are in `ql/rootfs/nodes.txt` and
+`ql/usrperms.txt` (`path p mode uid gid`).
+
 ## Console size (`cols`)
 
 The console has two sizes, chosen at run time:

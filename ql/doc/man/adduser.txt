@@ -1,0 +1,18 @@
+adduser, deluser, addgroup, delgroup, groups, newgrp
+adduser - users and groups
+
+  adduser [-n] [-u uid] [-g group] [-d home] [-s shell]
+          [-c "full name"] NAME
+      new user and home directory; asks for the password
+      (-n: no password).  Default group: users.
+  deluser [-r] NAME      remove a user (-r: and the home)
+  addgroup [-g gid] GRP  new group
+  addgroup USER GRP      put USER in the group GRP
+  delgroup GRP           remove a group
+  delgroup USER GRP      take USER out of GRP
+  groups [NAME]          show the groups of a user
+  newgrp [GRP]           go on with another group (exit then
+                         ends the session)
+
+  Only root can use the first four.  Names have up to 8
+  characters.  Files: /etc/passwd, /etc/group.

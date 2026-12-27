@@ -19,4 +19,4 @@ MINIX/QL - quick guide
   man NAME shows a page; "man" alone lists them (cursor keys,
   Return to choose).  The first run builds the index.
 
-  See also: fmap, dskgeom, tty, serial, make, elvis, mined.
+  See also: fmap, dskgeom, adduser, tty, serial, make, elvis, mined.

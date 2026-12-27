@@ -6,6 +6,8 @@ usage: mkminixfs.py OUT.img BLOCKS INODES DIR [NODES]
 DIR is copied recursively (host exec bits -> mode 0755/0644, owner root).
 NODES is an optional text file with one device node per line:
     path  c|b  major  minor  octal-mode
+or permissions of something that is in DIR (ignored if it is not there):
+    path  p  octal-mode  uid  gid
 """
 import os, struct, sys, time
 
@@ -124,7 +126,7 @@ def dirdata(entries):
     return d
 
 
-def build(fs, hostdir, nodes):
+def build(fs, hostdir, nodes, perms={}):
     # first pass: build an in-memory tree {name: (kind, payload)}
     root = {}
 
@@ -154,19 +156,21 @@ def build(fs, hostdir, nodes):
     for path, kind, major, minor, mode in nodes:
         insert(path, ("n", kind, major, minor, mode))
 
-    def emit(tree, parent, is_root=False):
+    def emit(tree, parent, is_root=False, path=""):
         n = fs.alloc_inode()		# our own number first: children refer to it
         entries = [(".", n), ("..", parent if parent else n)]
         nsub = 0
         for name in sorted(tree):
             item = tree[name]
+            full = path + name
             if isinstance(item, dict):
-                cn = emit(item, n)
+                cn = emit(item, n, path=full + "/")
                 nsub += 1
                 entries.append((name, cn))
             elif item[0] == "f":
                 zones = fs.store_data(item[1])
-                cn = fs.make_inode(0o100000 | item[2], len(item[1]), zones)
+                mode, uid, gid = perms.get(full, (item[2], 0, 0))
+                cn = fs.make_inode(0o100000 | mode, len(item[1]), zones, gid=gid, uid=uid)
                 entries.append((name, cn))
             else:
                 _, kind, major, minor, mode = item
@@ -175,7 +179,8 @@ def build(fs, hostdir, nodes):
                 entries.append((name, cn))
         data = dirdata(entries)
         zones = fs.store_data(data)
-        fs.inodes[n] = struct.pack(">HHLLBB9H", 0o040755, 0, len(data), fs.now, 0,
+        mode, uid, gid = perms.get(path.rstrip("/"), (0o755, 0, 0))
+        fs.inodes[n] = struct.pack(">HHLLBB9H", 0o040000 | mode, uid, len(data), fs.now, gid,
                                    2 + nsub, *(zones + [0] * (9 - len(zones))))
         return n
 
@@ -184,14 +189,16 @@ def build(fs, hostdir, nodes):
 
 def main():
     out, nblocks, ninodes, hostdir = sys.argv[1], int(sys.argv[2]), int(sys.argv[3]), sys.argv[4]
-    nodes = []
+    nodes, perms = [], {}
     if len(sys.argv) > 5:
         for line in open(sys.argv[5]):
             line = line.split("#")[0].split()
-            if line:
+            if line and line[1] == "p":
+                perms[line[0]] = (int(line[2], 8), int(line[3]), int(line[4]))
+            elif line:
                 nodes.append((line[0], line[1], int(line[2]), int(line[3]), int(line[4], 8)))
     fs = FS(nblocks, ninodes)
-    build(fs, hostdir, nodes)
+    build(fs, hostdir, nodes, perms)
     fs.finish(out)
     print("%s: %d blocks, %d inodes, %d zones used" % (out, nblocks, ninodes, fs.nextz - fs.first))
 

@@ -1,0 +1,13 @@
+# permissions in the /usr file system (see tools/mkminixfs.py): path p mode uid gid
+tmp                  p 0777 0 0
+bin/su               p 4755 0 0
+bin/newgrp           p 4755 0 0
+# score files of the games: any user can write them
+games/lib/atc.scorefile        p 0666 0 0
+games/lib/battlestar.scorefile p 0666 0 0
+games/lib/robots.scorefile     p 0666 0 0
+games/lib/snake.scorefile      p 0666 0 0
+games/lib/tetris.scorefile     p 0666 0 0
+games/lib/hack                 p 0777 0 0
+games/lib/hack/perm            p 0666 0 0
+games/lib/hack/record          p 0666 0 0

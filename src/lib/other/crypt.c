@@ -3,11 +3,11 @@ char *crypt(pw, salt)
 char *pw, *salt;
 {
   PRIVATE char buf[14];
-  char bits[67];
+  char bits[72];		/* the last loop reads 12 * 6 bits */
   register int i;
   register int j, rot;
 
-  for (i = 0; i < 67; i++) bits[i] = 0;
+  for (i = 0; i < 72; i++) bits[i] = 0;
   if (salt[1] == 0) salt[1] = salt[0];
   rot = (salt[1] * 4 - salt[0]) % 128;
   for (i = 0; *pw && i < 8; i++) {

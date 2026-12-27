@@ -89,6 +89,13 @@ Pending:
 - `mkfs` does not know the size of the device: give the number of blocks by hand.
 - One QDOS open/close per 1 KB block: measure on real hardware.
 
+## Users (done 2026-12-23)
+
+`adduser`, `deluser`, `addgroup`, `delgroup`, `groups`, `newgrp`; `user`/`resu` in the
+images. `crypt()` read past the end of its bit array (the last character of the hash
+depended on the stack): fixed. Pending: `root` has no password; `/etc/utmp` and
+`/usr/adm/wtmp` do not exist, so `who`/`users`/`last` show nothing.
+
 ## Improvements to what is already done
 
 - `qlboot`: error messages go to the QDOS window, not to the Minix screen. The

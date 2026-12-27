@@ -1,1 +1,3 @@
 operator::0:root
+daemon::1:root
+users::100:user
