@@ -151,6 +151,9 @@ ms_device(char *type, char *dflt)
     return dflt;
 }
 
+static struct sgttyb ms_tty;	/* the modes of the line before MGR */
+static int ms_saved = 0;
+
 /* 1200 baud, raw, 8 bits (a 7 bit mouse is read with a 1 in bit 7: masked) */
 static void
 ms_serial(void)
@@ -159,10 +162,20 @@ ms_serial(void)
     static const int parity[7] = { 0, 0, 0, ODDP, ODDP, 0, 0 };
 
     if (ioctl(mfd, TIOCGETP, &tty) < 0) return;
+    if (!ms_saved) { ms_tty = tty; ms_saved = 1; }
     tty.sg_ispeed = tty.sg_ospeed = B1200;
     tty.sg_flags = RAW | BITS8 | parity[mtype];
     ioctl(mfd, TIOCSETP, &tty);
     ioctl(mfd, TIOCFLUSH, 0);
+}
+
+/* leave the serial line of the mouse as it was (a printer may use it later) */
+void
+ms_restore(void)
+{
+    if (!ms_saved) return;
+    ioctl(mfd, TIOCSETP, &ms_tty);
+    ms_saved = 0;
 }
 #endif
 

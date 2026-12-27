@@ -1,0 +1,29 @@
+#!/bin/bash
+# mcc GCC-ARGS...: m68k-linux-gnu-gcc for Minix/QL code (every build*.sh compiles with it).
+#
+# With -mshort GCC's type for pointer offsets has 16 bits and no sign, and when it joins two
+# offsets p[-1] becomes p[65535]: the program reads or writes 64 KB away, in the memory of
+# another process or of the kernel.  -fno-tree-forwprop and -fno-tree-pre avoid most of it.
+# What is left is found in GCC's own listing (no object has more than 32767 bytes, so a bigger
+# offset is always wrong) and the compilation FAILS.  To mend the source: add as longs, e.g.
+# *(char *) ((long) p - 1L).  See doc/DEVEL.md, "GCC -mshort pitfalls".
+# The programs are of 1990: they expect that a signed integer wraps around when it overflows
+# (btoa) and look at the same memory with several types, hence the last two options.
+out=; src=; comp=; prev=
+for a in "$@"; do
+	[ "$prev" = -o ] && out=$a
+	case $a in -c|-S) comp=1;; *.c) src=$a;; esac
+	prev=$a
+done
+GCC=m68k-linux-gnu-gcc
+if [ -z "$comp" ] || [ -z "$src" ]; then exec $GCC "$@"; fi
+D=$(mktemp) || exit 1
+trap 'rm -f "$D"' EXIT
+$GCC "$@" -fno-tree-forwprop -fno-tree-pre -fwrapv -fno-strict-aliasing -fdump-tree-optimized-lineno="$D" || exit $?
+if grep -qE '\+ (3[3-9]|[4-9][0-9])[0-9]{3}B' "$D"; then
+	echo "$src: error: GCC -mshort made wrong pointer offsets (see tools/mcc):" >&2
+	grep -E '\+ (3[3-9]|[4-9][0-9])[0-9]{3}B' "$D" | sed 's/^ */  /' | cut -c1-200 >&2
+	[ -n "$out" ] && rm -f "$out"
+	exit 1
+fi
+exit 0

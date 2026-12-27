@@ -118,7 +118,7 @@ Verified on Minerva 1.98 (768 KB, 4 MB) and JS (640 KB).
 
 What runs: the real Minix 1.5 kernel (proc.c, system.c, clock.c, tty.c,
 memory.c, ... unchanged except for `MACHINE == QL` conditions) with its tasks
-(TTY, clock, sys, mem, printer, floppy stub, winchester stub, idle) in user
+(TTY, clock, sys, mem, printer stub, floppy, winchester stub, idle) in user
 mode inside one QDOS job; 3 dummy "mm/fs/init" programs (ql/dummy) get
 scheduled by Minix priorities: mm/fs block in receive(ANY), init is preempted
 at 50 Hz.  New files: `src/kernel/{qlmpx.s,qlsys.s,qlmain.c,qlvdu.c,qlutil.c,
@@ -156,8 +156,8 @@ I/O design (`src/kernel/qlio.c`, replaces the FLOPPY task slot):
   private 64-byte queue and pops codes from it on every tick (QDOS inserts
   them there).  Channel-based input (`IO.FBYTE` on a CON channel) only ever
   delivered the first key, and KEYROW over IPC is far too slow.
-- serial: `ser1`/`ser2` are opened as `ser<n>[o|e]ir` (ignore handshake, raw;
-  `h` stalls when CTS is not wired, a parity letter `n` is a bad name) and
+- serial: `ser1`/`ser2` are opened at their first use as `ser<n>[o|e]ir` (ignore handshake,
+  raw; `h` with `stty cts`, it stalls when the line is not wired; a parity letter `n` is a bad name) and
   polled with IO.FBYTE/IO.SBYTE on every tick; baud via `MT.BAUD`.  Tested
   with sQLux `SER1 = <pty>`: output and input both work.
 
@@ -202,9 +202,16 @@ floppy with `FLOPPYCMDS`/`FLOPPYBLOCKS` from `rootcmds.sh`. Test harness: `tools
 
 GCC -mshort pitfalls found while porting (check every new source):
 - `sizetype` is 16 bits and zero-extended: `p - n`, `p[-1]`, `*--p` can be compiled as
-  `p + 65536 - n`. `-fno-tree-forwprop` removes most cases; `tools/chk65536.sh file.c` lists
-  the remaining suspicious immediates (65530..65549) with their source line. Fix by integer
-  arithmetic: `*(char *)((long)p - 1L)`. libc's `malloc.c` had it (see `TODO.md`).
+  `p + 65536 - n`. **Compile always with `tools/mcc`** (all the `build*.sh` do): it adds
+  `-fno-tree-forwprop -fno-tree-pre`, which remove most cases, and makes the compilation fail
+  if one is left. Fix by integer arithmetic: `*(char *)((long)p - 1L)`. `mcc` sees constant
+  offsets only: a table of more than 32767 bytes from `malloc` needs long arithmetic in every
+  access (`htabof` in `compress.c`).
+- `mcc` also gives `-fwrapv -fno-strict-aliasing`: code of 1990 expects both.
+- Prototypes are off (`-U__STDC__`): an undeclared function returns a 16 bit `int`, which cuts
+  pointers and longs (`strerror`, `ctime`, `realloc`, `popen`), and arguments are not converted
+  (a `0` for a pointer or a `long`, a `sizeof` for a `long`): declare and cast.
+- After changing the compiler options or libc run `test/regress.py` (about 4 minutes).
 - An object (array/struct) larger than 32767 bytes does not compile ("exceeds maximum object
   size"): `mref` NSYMS, `whatsnew` HEAP_LINES, `nroff` MACBUF were reduced.
 - `df`, `dd`, `more`, `readfs`, `fmap` and `date` are built with `-O0` (`build_cmds.sh`): the same fold

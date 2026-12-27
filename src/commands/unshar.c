@@ -12,6 +12,7 @@
 
 
 #include <stdio.h>
+#include <stdlib.h>
 
 /* Methods of unsharing */
 #define UNKNOWN	0
@@ -91,7 +92,7 @@ char *buf;			/* how == NOWHITE */
 char *getstring(buf)		/* Get the next string from the buffer */
 char *buf;			/* ignoring any quotes */
 {
-  char out[BUFSIZE];
+  static char out[BUFSIZE];	/* it is returned */
   char *temp = out;
   char inquotes = 0, ok = 1;
   while ((*buf == ' ') || (*buf == '\t'))

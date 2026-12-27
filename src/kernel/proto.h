@@ -241,6 +241,7 @@ int tty_o_done();
 void rs_sig();
 void init_rs232();
 void set_uart();
+void rs_use();
 
 /* stcon.c */
 void tty_init();

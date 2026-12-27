@@ -101,7 +101,7 @@
 #define CHIP           SPARC
 #endif
 
-#if (MACHINE == ATARI) || (MACHINE == QL)
+#if (MACHINE == ATARI)	/* the QL never loads the root into the RAM disk */
 #define ASKDEV             1	/* ask for boot device */
 #define FASTLOAD           1	/* use multiple block transfers to init ram */
 #endif

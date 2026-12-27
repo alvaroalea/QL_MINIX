@@ -509,6 +509,9 @@ message *m_ptr;			/* pointer to message sent to the task */
 
   int code, caller;
 
+#if (MACHINE == QL)
+  rs_use((int)(tp - tty_struct));
+#endif
 
   if (tp->tty_inleft > 0) {	/* if someone else is hanging, give up */
 	tty_reply(TASK_REPLY, m_ptr->m_source, m_ptr->PROC_NR, EIO, 0L, 0L);
@@ -568,7 +571,7 @@ register struct tty_struct *tp;	/* pointer to terminal to read from */
   in_vir = (vir_bytes) tp-> tty_in_vir;
   left = (vir_bytes) tp->tty_inleft;
   if ( (user_phys = umap(rp, D, in_vir, left)) == 0) return(E_BAD_ADDR);
-  tty_phys = umap(proc_addr(TTY), D, (vir_bytes) tty_buf, TTY_BUF_SIZE);
+  tty_phys = umap(proc_addr(TTY), D, (vir_bytes) tty_buf, (vir_bytes) TTY_BUF_SIZE);
   cum = 0;
   enough = 0;
   eot_seen = 0;
@@ -653,6 +656,9 @@ message *m_ptr;			/* pointer to message sent to the task */
   struct proc *rp;
   int caller,replyee;
 
+#if (MACHINE == QL)
+  rs_use((int)(tp - tty_struct));
+#endif
   /* If the slot is already in use, better return an error than mess it up. */
   if (tp->tty_outleft > 0) {	/* if someone else is hanging, give up */
 	tty_reply(TASK_REPLY, m_ptr->m_source, m_ptr->PROC_NR, EIO, 0L, 0L);
@@ -766,6 +772,7 @@ message *m_ptr;			/* pointer to message sent to task */
 
 #if (MACHINE == QL)
      case FIONREAD:
+	rs_use((int)(tp - tty_struct));	/* select() waits for input with this */
 	flags = (long) tty_nread(tp);
 	break;
 #endif
@@ -1037,7 +1044,7 @@ vir_bytes vir, left;
   int n, i, cum = 0;
 
   if ( (user_phys = umap(rp, D, vir, left)) == 0) return(E_BAD_ADDR);
-  tty_phys = umap(proc_addr(TTY), D, (vir_bytes) tty_buf, TTY_BUF_SIZE);
+  tty_phys = umap(proc_addr(TTY), D, (vir_bytes) tty_buf, (vir_bytes) TTY_BUF_SIZE);
   while (left > 0 && pt->pt_count > 0) {
 	n = pt->pt_count;
 	if (n > TTY_BUF_SIZE) n = TTY_BUF_SIZE;
@@ -1148,7 +1155,7 @@ message *m_ptr;
 	if (n > PTYIN - pt->pt_icount) n = PTYIN - pt->pt_icount;
 	if (n <= 0) { r = (m_ptr->COUNT == 0 ? 0 : EAGAIN); break; }
 	if ( (user_phys = umap(rp, D, (vir_bytes) m_ptr->ADDRESS, (vir_bytes) n)) == 0) { r = E_BAD_ADDR; break; }
-	tty_phys = umap(proc_addr(TTY), D, (vir_bytes) tty_buf, TTY_BUF_SIZE);
+	tty_phys = umap(proc_addr(TTY), D, (vir_bytes) tty_buf, (vir_bytes) TTY_BUF_SIZE);
 	r = 0;
 	while (r < n) {
 		k = n - r;

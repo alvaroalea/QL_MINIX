@@ -73,9 +73,9 @@ compar(va, vb)
 #define MINAHOUR	60
 #define HOURADAY	24
 #define SECAHOUR	(SECAMIN * MINAHOUR)
-#define SECADAY		(SECAHOUR * HOURADAY)
-#define DAY(t)		((t) / SECADAY)
-#define HOUR(t)		(((t) % SECADAY) / SECAHOUR)
+#define SECADAY		((long) SECAHOUR * HOURADAY)
+#define DAY(t)		((int) ((t) / SECADAY))
+#define HOUR(t)		((int) (((t) % SECADAY) / SECAHOUR))
 #define MIN(t)		(((t) % SECAHOUR) / SECAMIN)
 #define SEC(t)		((t) % SECAMIN)
 
@@ -194,7 +194,7 @@ log_score(list_em)
 
 		thisscore.time = clck;
 		thisscore.planes = safe_planes;
-		thisscore.real_time = time(0) - start_time;
+		thisscore.real_time = time((time_t *) 0) - start_time;
 
 		for (i = 0; i < num_scores; i++) {
 			if (strcmp(thisscore.name, score[i].name) == 0 &&
@@ -253,7 +253,7 @@ log_score(list_em)
 			 * truncate it.  The seeks are required for stream/fd
 			 * synchronisation by POSIX.1.  */
 			offset = ftell(score_fp);
-			lseek(fileno(score_fp), 0, SEEK_SET);
+			lseek(fileno(score_fp), (off_t) 0, SEEK_SET);
 			ftruncate(fileno(score_fp), offset);
 			rewind(score_fp);
 		} else {

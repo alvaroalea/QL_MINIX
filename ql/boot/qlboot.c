@@ -95,10 +95,18 @@ static void read_m(void)
 	}
 }
 
+/* QDOS names are the same in capitals and small letters */
+static int same_name(const char *a, const char *b)
+{
+	for (; *a; a++, b++)
+		if (*a != *b && ((*a ^ *b) != 0x20 || (*a | 0x20) < 'a' || (*a | 0x20) > 'z')) return 0;
+	return *b == 0;
+}
+
 static int parse_args(void)
 {
 	char *p, *q, *eq;
-	int n;
+	int n, i;
 
 	__asm__ volatile("trap #0\n\tjsr (%0)\n\tandi.w #0xdfff,sr"
 		: : "a"(read_m) : "d0", "d1", "a0", "a1", "memory", "cc");
@@ -137,6 +145,10 @@ static int parse_args(void)
 			ramsize = atoi(eq);
 		} else if (!strncmp(p, "fm", 2) && p[2] && (n = atoi(p + 2)) >= 0 && n < NR_FM) {
 			if (strlen(eq) >= FM_NAMELEN) { printf("qlboot: %s too long\n", eq); return -1; }
+			for (i = 0; i < NR_FM; i++)
+				if (i != n && fmset[i] && same_name(fmname[i], eq)) {
+					printf("qlboot: %s is in fm%d and fm%d, use only one\n", eq, i, n); return -1;
+				}
 			strcpy(fmname[n], eq);
 			fmset[n] = 1;
 		} else {

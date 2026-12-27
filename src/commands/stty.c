@@ -62,6 +62,7 @@ report()
   pr(mode & ECHO, 4);
   pr(mode & ODDP, 5);
   pr(mode & EVENP, 6);
+  if (mode & CTSFLOW) prints("cts ");
 
   ispeed = 100 * ((int) args.sg_ispeed & BYTE);
   ospeed = 100 * ((int) args.sg_ospeed & BYTE);
@@ -138,6 +139,14 @@ char *opt, *next;
   }
   if (match(opt, "-nl")) {
 	args.sg_flags |= CRMOD;
+	return;
+  }
+  if (match(opt, "-cts")) {
+	args.sg_flags &= ~CTSFLOW;
+	return;
+  }
+  if (match(opt, "cts")) {
+	args.sg_flags |= CTSFLOW;
 	return;
   }
   if (match(opt, "tabs")) {

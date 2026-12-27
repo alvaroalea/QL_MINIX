@@ -20,6 +20,9 @@ long qd_sbyte();	/* (long chan, int byte, int timeout) -> err */
 long qd_fstrg();	/* (long chan, char *buf, int n, int timeout, int *got) */
 long qd_sstrg();	/* (long chan, char *buf, int n, int timeout, int *sent) */
 long qd_baud();	/* (int rate) */
+int qd_hermes();	/* () -> 1 if the IPC is a Hermes */
+void qd_rxbaud();	/* (int line, int code): Hermes, speed to receive */
+long qd_txbaud();	/* (int line, int code): Minerva, speed to send */
 long qd_posab();	/* (long chan, long pos) -> err */
 long qd_posabr();	/* (long chan, long pos, long *now) -> err */
 long qd_cure();	/* (long chan) enable the cursor (keyboard focus) */

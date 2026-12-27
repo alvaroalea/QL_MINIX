@@ -671,7 +671,8 @@ register char *cbuf;
 {
   register int inc;		/* not char because must hold EOF */
 
-  cbuf--;			/* so pre-increment points us at cbuf */
+  cbuf = (char *) ((long) cbuf - 1L);	/* longs: see ql/tools/mcc */
+				/* so pre-increment points us at cbuf */
 
   /* E command flag is on */
   if (eflag) {
@@ -1264,8 +1265,7 @@ static void listto(p1, fp)
 register char *p1;		/* the source */
 FILE *fp;			/* output stream to write to */
 {
-  p1--;
-  while (*p1++)
+  for (; *p1; p1++)
 	if (isprint(*p1))
 		putc(*p1, fp);	/* pass it through */
 	else {
@@ -1571,7 +1571,7 @@ static void readout()
   register int t;		/* hold input char or EOF */
   FILE *fi;			/* ptr to file to be read */
 
-  aptr = appends - 1;		/* arrange for pre-increment to work right */
+  aptr = (sedcmd **) ((long) appends - (long) sizeof(sedcmd *));		/* arrange for pre-increment to work right */
   while (*++aptr)
 	if ((*aptr)->command == ACMD)	/* process "a" cmd */
 		printf("%s\n", (*aptr)->u.lhs);

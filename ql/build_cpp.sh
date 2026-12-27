@@ -10,7 +10,7 @@ CF="-std=gnu89 -D_POSIX_SOURCE -D_MINIX -DMINIX -DCPLUSPLUS $CPPX -DGCC_INCLUDE_
 OBJS=
 for f in cccp cexp version minix_compat/stubs; do
 	o=build/cpp/$(basename $f).o
-	m68k-linux-gnu-gcc $CF -c $V/$f.c -o $o 2>build/cpp/$(basename $f).err || { echo "CC FAIL $f"; head -8 build/cpp/$(basename $f).err; continue; }
+	tools/mcc $CF -c $V/$f.c -o $o 2>build/cpp/$(basename $f).err || { echo "CC FAIL $f"; head -8 build/cpp/$(basename $f).err; continue; }
 	OBJS="$OBJS $o"
 done
 python3 tools/mkexe.py build/bin/cpp -s ${CPPSTACK:-60000} $L/crtso.o $OBJS $L/libc.a $LG 2>build/cpp/link.err || { echo "LINK FAIL"; grep "undefined reference" build/cpp/link.err | sed 's/.*undefined/undefined/' | sort | uniq -c | sort -rn | head -30; exit 1; }

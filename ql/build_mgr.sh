@@ -31,12 +31,12 @@ objs=; bad=0
 for f in $M/mgr/*.c $G/icon_server.c; do
   b=$(basename $f .c)
   case $b in mgrlogin|copyright|utmp) continue;; esac
-  if m68k-linux-gnu-gcc $CF $MGRFLAGS -c $f -o $O/$b.o 2>$O/$b.err; then objs="$objs $O/$b.o"; else bad=$((bad+1)); echo "FAIL $b: $(grep -c error $O/$b.err) errors"; fi
+  if tools/mcc $CF $MGRFLAGS -c $f -o $O/$b.o 2>$O/$b.err; then objs="$objs $O/$b.o"; else bad=$((bad+1)); echo "FAIL $b: $(grep -c error $O/$b.err) errors"; fi
 done
 [ $bad -gt 0 ] && { echo "$bad files failed"; [ $KEEP = 1 ] || exit 1; }
 [ $bad -gt 0 ] && exit 1
 python3 tools/mkexe.py build/bin/mgr -s ${MGRHEAP:-0xC000} build/lib/crtso.o $objs build/mgr/libbitblit.a build/mgr/libmgrcompat.a build/lib/libc.a $LG || exit 1
 echo "build_mgr: ok ($(stat -c %s build/bin/mgr) bytes)"
-m68k-linux-gnu-gcc $CF -c mgr/compat/mgrstart.c -o $O/mgrstart.o || exit 1
+tools/mcc $CF -c mgr/compat/mgrstart.c -o $O/mgrstart.o || exit 1
 python3 tools/mkexe.py build/bin/mgrstart build/lib/crtso.o $O/mgrstart.o build/mgr/libmgrcompat.a build/lib/libc.a $LG || exit 1
 echo "build_mgr: mgrstart ok ($(stat -c %s build/bin/mgrstart) bytes)"

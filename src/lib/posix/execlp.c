@@ -122,7 +122,7 @@ char **argv;
 		for (argp = argv; *argp != NULL; ) argp++;
 		argtop = argp + 1;
 		while (argp > argv) {
-			*argp = *(argp - 1);
+			*argp = *(char **) ((long) argp - (long) sizeof(char *));	/* longs: see ql/tools/mcc */
 			--argp;
 		}
 		*argp = "sh";

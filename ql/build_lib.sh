@@ -12,7 +12,7 @@ for f in $S/lib/ansi/*.c $S/lib/posix/*.c $S/lib/other/*.c; do
 	o=$B/$(basename $f .c).o
 	opt=-O2
 	case $f in */regsub.c) opt=-O0;; esac
-	m68k-linux-gnu-gcc $CF $opt -c $f -o $o
+	tools/mcc $CF $opt -c $f -o $o
 done
 for f in rt/*.s; do $AS $f -o $B/$(basename $f .s).o; done
 cd $B

@@ -262,6 +262,20 @@ message *m_ptr;			/* message pointer */
   m_ptr->REP_STATUS = OK;
 }
 
+#if (MACHINE == QL)
+/*===========================================================================*
+ *				no_dev					     *
+ *===========================================================================*/
+PUBLIC void no_dev(task_nr, m_ptr)
+int task_nr;			/* which task */
+message *m_ptr;			/* message pointer */
+{
+/* There is no driver for this major device. */
+
+  m_ptr->REP_STATUS = ENXIO;
+}
+#endif
+
 /*===========================================================================*
  *				tty_open				     *
  *===========================================================================*/

@@ -4,7 +4,7 @@
  */
 #define DEBDMP		/* dump system tables */
 #undef	TTYDMP		/* dump tty info  */
-#define DEBOUT		/* debugging on console and/or printer */
+#define DEBOUT		/* debugging on console */
 
 #include "kernel.h"
 #if (MACHINE == QL)
@@ -18,7 +18,6 @@ extern unsigned short ql_base_clicks, ql_memtop_clicks;
 
 #ifdef DEBOUT
 PRIVATE int	STuseCon = 0;
-PRIVATE int	STusePrt = 0;
 #endif
 #ifdef DEBDMP
 PRIVATE int	STdoDump = 0;
@@ -91,8 +90,6 @@ int pfx;
 #ifdef DEBOUT
   case F4:	/* PF4: ON/OFF console debugging */
 	STuseCon ^= 1; return;
-  case F5:	/* PF5: ON/OFF printer debugging */
-	STusePrt ^= 1; return;
 #endif
 #ifdef DEBDMP
 #ifdef TTYDMP
@@ -138,7 +135,7 @@ int c;
 {
 #ifdef DEBOUT
 /*
- * Use any combination of the printer or the console.
+ * To the console, unless F4 has turned it off.
  */
 
   if (STuseCon) {
@@ -148,8 +145,6 @@ int c;
 	vducursor(1);
 #ifdef DEBOUT
   }
-  if (STusePrt)
-	prtc(c);
 #endif
 }
 #endif

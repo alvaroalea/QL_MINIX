@@ -106,7 +106,9 @@ char **argv, **envp;
   }
   fprintf(fp, "cd ");
   while ((c = getc(pin)) != EOF) putc(c, fp);
-  fprintf(fp, "umask %o\n", umask());
+  c = umask(0);			/* umask needs an argument: read it and put it back */
+  umask(c);
+  fprintf(fp, "umask %o\n", c);
   if (argc == 3 || argc == 5)
 	fprintf(fp, "%s\n", argv[argc - 1]);
   else				/* read from stdinput */

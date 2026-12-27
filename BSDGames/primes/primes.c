@@ -283,14 +283,14 @@ primes(start, stop)
 		 */
 		/* initial pattern copy */
 		factor = (start%(2*3*5*7*11*13))/2; /* starting copy spot */
-		memcpy(table, &pattern[factor], pattern_size-factor);
+		memcpy(table, &pattern[factor], (size_t) (pattern_size-factor));
 		/* main block pattern copies */
 		for (fact_lim=pattern_size-factor;
 		    fact_lim+pattern_size<=TABSIZE; fact_lim+=pattern_size) {
 			memcpy(&table[fact_lim], pattern, pattern_size);
 		}
 		/* final block pattern copy */
-		memcpy(&table[fact_lim], pattern, TABSIZE-fact_lim);
+		memcpy(&table[fact_lim], pattern, (size_t) (TABSIZE-fact_lim));
 
 		/*
 		 * sieve for primes 17 and higher
@@ -298,11 +298,11 @@ primes(start, stop)
 		/* note highest useful factor and sieve spot */
 		if (stop-start > TABSIZE+TABSIZE) {
 			tab_lim = &table[TABSIZE]; /* sieve it all */
-			fact_lim = (int)sqrt(
+			fact_lim = (long)sqrt(
 					(double)(start)+TABSIZE+TABSIZE+1.0);
 		} else {
 			tab_lim = &table[(stop-start)/2]; /* partial sieve */
-			fact_lim = (int)sqrt((double)(stop)+1.0);
+			fact_lim = (long)sqrt((double)(stop)+1.0);
 		}
 		/* sieve for factors >= 17 */
 		factor = 17;	/* 17 is first prime to use */

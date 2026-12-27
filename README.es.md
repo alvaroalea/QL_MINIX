@@ -284,9 +284,25 @@ Gold Card no se conserva tras un reinicio (ver `ql/doc/TODO.md`).
 
 ## Puertos serie
 
-`/dev/tty1` = `ser1` de QDOS, `/dev/tty2` = `ser2` (velocidad y paridad con
-`stty`, una sola velocidad para las dos líneas). `kermit` y ZMODEM (`rz`/`sz`)
-funcionan sobre ellos; los límites y la evaluación del acceso directo con un
+`/dev/tty1` = `ser1` de QDOS, `/dev/tty2` = `ser2`. `stty` cambia la velocidad, la
+paridad y el handshake en cualquier momento, y el ajuste se conserva hasta el
+siguiente `stty` o el reinicio:
+
+```
+stty 9600 cts </dev/tty1      # enviar solo cuando el otro extremo lo permite (ser1h)
+stty -cts </dev/tty1          # ignorar la línea de handshake (ser1i, por defecto)
+```
+
+Un QL tiene una sola velocidad para las dos líneas; con un **Hermes** en lugar del
+8049 el kernel da a cada línea la suya (para enviar a dos velocidades a la vez hace
+falta además Minerva). `kermit` y ZMODEM (`rz`/`sz`) funcionan sobre ellas.
+
+**Impresora**: `/dev/lp` es `ser1`, así que `lpr FICHERO` imprime por ahí. Antes hay que
+configurar la línea, por ejemplo en `/etc/rc`: `stty 9600 cts </dev/lp`. Para una
+impresora en `ser2`: `rm /dev/lp; ln /dev/tty2 /dev/lp`. En un sistema instalado antes
+de este cambio hay que sustituir el `/dev/lp` antiguo (`rm /dev/lp; ln /dev/tty1 /dev/lp`).
+
+Las señales de los conectores, los límites y la evaluación del acceso directo con un
 Hermes están en [ql/doc/SERIAL.md](ql/doc/SERIAL.md).
 
 ## Qué hay en `/usr` (imagen WIN)
@@ -310,6 +326,8 @@ consola de 64x32 (`TERM=minix`). `mdb` no está portado (`de` sí):
 | `ql/mkusr.sh DEST` | construye el contenido de `/usr` (lo usa `mkwin`): comandos, diccionario, páginas de manual |
 | `ql/mkman.py DEST` | empaqueta `ql/doc/man/*.txt` en el archivo que lee `man` |
 | `ql/tools/type.py`, `ql/tools/runcmds.py` | teclean texto en el emulador e imprimen la consola (pruebas; `runcmds.py` también puede conectar `ser1` a un pty del anfitrión) |
+| `ql/tools/mcc` | el compilador de todos los `build*.sh`: GCC con las opciones que Minix necesita; falla si hay errores de punteros de `-mshort` |
+| `ql/test/regress.py [-r RAMTOP] [prueba...]` | pruebas de regresión de los comandos en un sQLux privado |
 | `ql/tools/chk65536.sh fichero.c` | busca errores de compilación de punteros de GCC `-mshort` en un fuente |
 
 Las imágenes de disco usan la extensión `.img`.

@@ -30,6 +30,9 @@
 #include "intersect.h"
 #include "kbd.h"
 #include "mouse_get.h"
+#ifdef QLMINIX
+extern void ms_restore(void);	/* mouse.c */
+#endif
 #include "set_mode.h"
 #include "startup.h"
 #include "subs.h"
@@ -56,6 +59,9 @@ void _quit(void)
    set_kbd(0);		/* fix up keyboard modes */
    kbd_reset();		/* reset the keyboard */
    reset_tty(0);	/* fix up console tty modes */
+#ifdef QLMINIX
+   ms_restore();	/* and those of a serial mouse */
+#endif
 #ifdef MOVIE
    log_end(); 		/* turn off logging */
 #endif

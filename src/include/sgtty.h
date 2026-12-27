@@ -32,6 +32,7 @@ struct tchars {
 #define CRMOD	     0000020	/* map lf to cr + lf */
 #define ECHO	     0000010	/* echo input */
 #define CBREAK	     0000002	/* enable cbreak mode */
+#define CTSFLOW	     0000004	/* QL: wait for the handshake line before sending */
 #define COOKED       0000000	/* neither CBREAK nor RAW */
 
 #define DCD          0100000	/* Data Carrier Detect */

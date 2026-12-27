@@ -60,11 +60,23 @@ when there is one:
 - Probably a `qlrtc -w` option or a second `/dev/rtc` command, with a detection step
   so nothing is written to hardware that is not there.
 
-## Other ST leftovers (decide)
+## Other ST leftovers
 
 `src/kernel/clock.c` no longer touches the ST hardware on the QL, but other files
 still come from ST-Minix (`st*.c` names, `stclock/`, `stterm/`, `atari/`); see the
 `MACHINE == ATARI` / `MACHINE == QL` conditionals in `src/include/minix/config.h`.
+
+Review of 2026-12-27.  Not compiled, nothing of them is in the images: `stmain`, `stfloppy`,
+`stwini`, `stdma`, `stkbd`, `stvdu`, `stdskclk`, `rs232`, `stmpx.s`, `stdskclks.s`, `copy68k.s`, most
+`st*.h` and `src/commands/{atari,stclock,stterm}`.  Compiled and needed in spite of the name:
+`stshadow` (fork without MMU), `stcon`, `stdmp` (F1-F3 dumps), `stfnt` (8x8 font).  Compiled and
+useless on the QL:
+- `printer_task`, `winchester_task` (`qlmain.c`): empty tasks, 512 bytes of stack each.  The task
+  numbers of `com.h` (and `ps`) count on them.
+- `keypad`, `app_mode` (`qlstub.c`): written by `qlvdu.c`, never read.
+
+Removed from the QL kernel on 2026-12-28: `stprint.c` (`/dev/lp` is now `ser1`), the F5 key (debug
+output to the printer) and `askdev`/`fastload` (root in the RAM disk loaded from floppies).
 
 ## Step 5: direct sector access (done 2026-12-23, emulators only)
 
@@ -108,18 +120,24 @@ its pipe with `O_NONBLOCK` because of this.
 ## Improvements to what is already done
 
 - `qlboot`: error messages go to the QDOS window, not to the Minix screen.
-- Two `fmX` pointing at the same file: today the exclusive open prevents it, but
-  the error is a generic `EIO`. Detect it and report it properly.
 - `fmap`: the kernel does not know what is mounted; the check relies on
   `/etc/mtab` (it can be bypassed by writing straight to `/dev/qlctl`). Consider
   a check in `fs`.
-- `mount`: report failures better (today "not a valid file system" even when the
-  real problem is that the mapped file does not exist).
 - `ioctl` on block devices returns `ENOTTY` in `fs`; not needed now, but it
   limits future options.
 - `uname`: the machine is always `m68000`; the kernel could find out a 68020 (Super Gold Card).
 
 ## Known bugs
+
+- **Fixed 2026-12-27, found by the regression run and by an audit of all the compiled code:**
+  31 files read or wrote 64 KB away (`sed` hung, `fgrep`, `grep`, `ls`, `tar`, `find`, the kernel's
+  `printk`...; now `tools/mcc` does not let it happen); `compress` wrote its 36 KB table outside
+  its memory and killed the shell; `btoa` made bad files (GCC supposes that a signed integer
+  never overflows: `-fwrapv`); `readfs` crashed (it used the FS's `struct buf`, which has only
+  pointers in this port); `tsort` lost lines, `sed l` printed nothing, `cmp` failed with pipes,
+  `indent` wrote past the end of its line buffer; `fopen` of a 21st file; `umount fm1` removed
+  `fm10` from `mtab`; MM killed with "Memory fault" the programs that had filled their memory
+  (`adjust` in `src/mm/break.c`), now they can say "out of memory".
 
 - **Fixed 2026-12-27: Minerva without TK2 did not boot Minix.** The C runtime of `qlboot`
   (`_envsetup`, before `main`) copied the TK2 default directories through the pointers at
@@ -207,8 +225,8 @@ in sQLux).  Missing to rebuild everything on the QL:
 Built by `ql/build_usr.sh` (single files with `build_cmds.sh`, the shell, the
 scripts with `build_scripts.sh`, the multi-file programs with `build_dir.sh`),
 installed by `ql/mkusr.sh` into `/usr` of the WIN image. All tested in sQLux
-only. Run `ql/tools/chk65536.sh file.c` on new sources (see DEVEL.md,
-"GCC -mshort").
+only. `ql/tools/mcc` checks the wrong pointers of GCC (see
+DEVEL.md, "GCC -mshort").
 
 Done and tested:
 - `cal`, `mref`, `whatsnew` (also in the 720 KB floppy: root of 480 blocks, with
@@ -232,13 +250,16 @@ Known problems / to do:
   access is slow). A smaller or faster dictionary would help.
 - `kermit`: file transfer (`send`/`receive`) not tested (no kermit on the host, only
   `connect`); the lock directory `/usr/spool/uucp` is created by `mkusr.sh`.
-- Serial on real hardware (and at 19200 baud) is untested; the sQLux pty is unthrottled.
+- Serial on real hardware (and at 19200 baud) is untested; the sQLux pty is unthrottled.  To
+  try on a QL: `stty cts` with a printer; a serial mouse; and with a Hermes, two speeds
+  (mouse at 1200 on one port, printer at 9600 on the other), with Minerva and with another ROM.
+- Parallel printers: write to a QDOS device (`par`) from the kernel.
 - Stack+heap room of every command is a table in `build_cmds.sh` /
   `build_dir.sh` (what `fixbin` did with `chmem`): measure and tune. Low-memory
   machines (640 KB) may not be able to run two big programs at once
   (`cdiff` + `diff` failed with 55 KB each).
 - `de`: ported (2026-12-19), works on `/dev/fmX`; built with `de_align.h` (struct tchars alignment, see DEVEL.md). `de -r` untested/limited. `mdb`: not ported yet, see `DE_MDB.md`.
-- `atari/`, `stclock/`, `stterm/`: Atari ST specific, still undecided (drop them).
+- `atari/`, `stclock/`, `stterm/`: see "Other ST leftovers".
 - Native C compiler (2026-12-20, see `TOOLCHAIN.md`): `cc` = cpp + c68 + as68 +
   ld work inside Minix (`/usr/include`, `/usr/lib/{crtso.o,libc.a,c68rt.o}`
   installed by `mkusr.sh` from `build_devel.sh`).  Floating point works in the
@@ -246,9 +267,12 @@ Known problems / to do:
   vfprintf, `<math.h>`); missing: a libc built by `cc` itself (it is built on the host), `/usr/src` and a
   `make` run that rebuilds the commands inside Minix, 8 character symbols,
   RAM check on 640 KB machines (c68 needs about 250 KB free).
-- Only the commands built before the 2026-12-19 `malloc` fix were run with the old
-  `free()`; everything was rebuilt, but a full regression run of every command
-  has not been done.
+- Regression run of the commands: `ql/test/regress.py` (tests in `regress_tests.py`; -r 768 for
+  a small machine, where the big programs say "not enough memory").  2026-12-27: 205 tests, all
+  right with 4 MB.  Not covered: the programs that need a keyboard or the screen (`mined`,
+  `elvis` in visual mode, `more`, `getlf`, most games), serial lines and MGR.
+- `fortune` has no `/usr/lib/fortune.dat` in the images, so it only prints an error.
+- `diff` keeps in memory the lines that differ: more than about 200 in a row is "out of memory".
 
 ## Documentation and repository
 

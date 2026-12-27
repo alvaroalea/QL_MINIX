@@ -47,4 +47,8 @@ typedef unsigned long ubig;		/* must be >=32 bit unsigned value */
 #define	BIG		ULONG_MAX	/* largest value will sieve */
 
 /* bytes in sieve table (must be > 3*5*7*11) */
+#ifdef QLMINIX
+#define	TABSIZE		16384L		/* int has 16 bits, and no object may pass 32767 bytes */
+#else
 #define	TABSIZE		256*1024
+#endif

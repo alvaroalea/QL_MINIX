@@ -291,6 +291,12 @@ char *s;
   }
 }
 
+/* No driver: they keep their numbers (com.h, ps).  The printer is on a serial line. */
+PUBLIC void printer_task()
+{
+  fake_task("printer_task");
+}
+
 PUBLIC void winchester_task()
 {
   fake_task("winchester_task");

@@ -264,7 +264,12 @@ int rw_flag;			/* READING or WRITING */
 		   bp->b_data);
 	if (r != BLOCK_SIZE) {
 		if (r >= 0) r = END_OF_FILE;
+#if (MACHINE == QL)
+		/* No QDOS file, not mapped, in use...: not a disk error; the caller is told. */
+		if (r != END_OF_FILE && (r == EIO || rw_flag == WRITING))
+#else
 		if (r != END_OF_FILE)
+#endif
 		 printf("Unrecoverable disk error on device %d/%d, block %u\n",
 			(dev>>MAJOR)&BYTE, (dev>>MINOR)&BYTE, bp->b_blocknr);
 		bp->b_dev = NO_DEV;	/* invalidate block */

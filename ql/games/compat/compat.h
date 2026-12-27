@@ -72,6 +72,7 @@ unsigned strlcpy(char *, const char *, unsigned);
 double atof(const char *);
 int ql_scan_double(double *);
 int usleep(unsigned long);
+FILE *popen(const char *, const char *);
 int setregid(int, int);
 int setegid(int);
 int setreuid(int, int);

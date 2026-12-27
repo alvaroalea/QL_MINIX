@@ -62,7 +62,7 @@ char *argv[];
 	fileln = -atoi(argv[1]);
 	if (fileln <= 0) {
 		fprintf(stderr, "Wrong file length arg.\n");
-		exit();
+		exit(2);
 	}
 	split = 1;
 	argv++;

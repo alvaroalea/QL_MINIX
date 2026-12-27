@@ -45,7 +45,7 @@ char *devname;
 
   n = strlen(devname);
   while (getline(line) != 0) {
-	if (strncmp(line, devname, n) == 0) continue;
+	if (strncmp(line, devname, n) == 0 && line[n] == ' ') continue;
 	write(fd, line, strlen(line));
   }
 }

@@ -190,7 +190,7 @@ popname() {
 ** topo - do a topological sort of the dependency graph.
 */
 topo() {
-    vertex *x;
+    vertex *x,*nx;
     edge *e;
     vertex *outq = NULL,*tmp;
 #define insq(x) ((x->next = outq),(outq = x))
@@ -201,11 +201,13 @@ topo() {
     ** Since it break the next links to insert x into the queue,
     ** x->next is saved before insq, to resume the list traversal.
     */
-    for(x = vset; x != NULL; x = x->next)
+    for(x = vset; x != NULL; x = nx) {
+        nx = x->next;
         if(x->indegree == 0) {
             insq(x);
             pushname(x->key);       
         }
+    }
 
     /*
     ** for each vertex V with indegree of zero,

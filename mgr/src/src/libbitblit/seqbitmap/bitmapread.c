@@ -117,7 +117,7 @@ BITMAP *bitmapread(FILE *fp)
         bit_destroy(bp);
         return (BITMAP*)0;
       }
-      if (size1diff) fseek(fp,size1diff,1);
+      if (size1diff) fseek(fp,(long)size1diff,1);
       datap+=sizemem1;
     }
   }

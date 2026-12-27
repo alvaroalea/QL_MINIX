@@ -48,8 +48,16 @@ PUBLIC int do_mount()
 
   /* Fill in the super block. */
   sp->s_dev = dev;		/* rw_super() needs to know which dev */
+  rdwt_err = OK;
   rw_super(sp, READING);
   sp->s_dev = dev;		/* however, rw_super() overwrites s_dev */
+
+  /* If the device could not be read say why.  The buffer holds
+   * whatever was there before, even the super block of another device. */
+  if (rdwt_err != OK) {
+	sp->s_dev = NO_DEV;
+	return(rdwt_err == END_OF_FILE ? EINVAL : rdwt_err);
+  }
 
   /* Make a few basic checks to see if super block looks reasonable. */
   if (sp->s_magic != SUPER_MAGIC || sp->s_ninodes < 1 || sp->s_nzones < 1 || 
@@ -91,8 +99,8 @@ PUBLIC int do_mount()
   }
 
   /* File types of 'rip' and 'root_ip' may not conflict. */
-  if ( (r == OK) && ((rip->i_mode & I_TYPE) == I_DIRECTORY) &&
-	((root_ip->i_mode & I_TYPE) != I_DIRECTORY)) r = ENOTDIR;
+  if ( (r == OK) && ((rip->i_mode & I_TYPE) == I_DIRECTORY) !=
+	((root_ip->i_mode & I_TYPE) == I_DIRECTORY)) r = ENOTDIR;
 
   /* If error, return the super block and both inodes; release the maps. */
   if (r != OK) {

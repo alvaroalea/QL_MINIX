@@ -419,7 +419,7 @@ int Process( s, c )
 
 		    strcpy( s->file_name, "/tmp/pad_" );
 
-		    if ( (id=cuserid(NULL)) == NULL )
+		    if ( (id=cuserid((char *) NULL)) == NULL )
 		      return( ERROR );
 
 		    strcat( s->file_name, id );

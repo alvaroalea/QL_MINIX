@@ -15,6 +15,7 @@ mkdir -p $DEST/bin $DEST/lib $DEST/tmp $DEST/adm $DEST/man $DEST/spool/uucp
 for f in build/bin/*; do n=$(basename $f)
 	case " $ROOTCMDS $NOTUSR " in *" $n "*) ;; *) cp $f $DEST/bin/;; esac
 done
+cp build/bin/test "$DEST/bin/["	# test looks at its own name
 # MGR (build_mgr.sh): fonts, icons and menus in /usr/mgr
 if [ -d ../mgr/usr/font ]; then
 	mkdir -p $DEST/mgr/font $DEST/mgr/icon $DEST/mgr/menus

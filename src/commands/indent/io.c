@@ -341,6 +341,11 @@ fill_buffer()
    }
    for (p = buf_ptr = in_buffer;;)
    {
+      if (p >= in_buffer + sizeof(in_buffer) - 2)
+      {					/* it was written past the end */
+	 fprintf(stderr, "indent: line %d is too long\n", line_no);
+	 exit(1);
+      }
       if ((i = getc(f)) == EOF)
       {
 	 *p++ = ' ';

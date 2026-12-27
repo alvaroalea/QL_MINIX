@@ -12,8 +12,8 @@ CF="$CF -DUTS_VERSION=\"$UTS\" -DUTS_ID=\"$ID\""
 for c in mm fs; do
 	mkdir -p build/$c
 	for f in $S/$c/*.c; do
-		m68k-linux-gnu-gcc $CF -I$S/$c -c $f -o build/$c/$(basename $f .c).o
+		tools/mcc $CF -I$S/$c -c $f -o build/$c/$(basename $f .c).o
 	done
 done
 mkdir -p build/init
-m68k-linux-gnu-gcc $CF -c $S/tools/init.c -o build/init/init.o
+tools/mcc $CF -c $S/tools/init.c -o build/init/init.o

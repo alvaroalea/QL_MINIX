@@ -155,7 +155,7 @@ score(score_wfd)
 
 	if (!Newscore) {
 		Full_clear = FALSE;
-		lseek(inf, 0, SEEK_SET);
+		lseek(inf, (off_t) 0, SEEK_SET);
 		return;
 	}
 	else
@@ -185,7 +185,7 @@ score(score_wfd)
 	if (Newscore) {
 		write_score(inf);
 	}
-	lseek(inf, 0, SEEK_SET);
+	lseek(inf, (off_t) 0, SEEK_SET);
 }
 
 void
@@ -195,7 +195,7 @@ set_name(scp)
 	PASSWD	*pp;
 	static char unknown[] = "???";
 
-	if ((pp = getpwuid(scp->s_uid)) == NULL)
+	if ((pp = getpwuid((int) scp->s_uid)) == NULL)
 		pp->pw_name = unknown;
 	strncpy(scp->s_name, pp->pw_name, MAXNAME);
 }

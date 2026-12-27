@@ -177,22 +177,66 @@ long t;
   return call(1, 0x14, (long) ((unsigned long) t + QDOS_TO_UNIX), 0L, 0L, 0L, 0L, &r); /* MT.SCLCK */
 }
 
-int qd_keyrow(row)
-int row;
+static int ipcom(blk)
+char *blk;
 {
-  /* IPC command 9: KEYROW.  Returns the 8 key bits of matrix row ROW. */
-  static char blk[8] __attribute__((aligned(2))) = { 9, 1, 0, 0, 0, 0, 0, 2 };
+/* MT.IPCOM: order, number of parameters, their lengths (2 bits each: 0 = 4 bits, 2 = 8 bits,
+ * 1 = none; the first one in the low bits of the fourth byte), the parameters and the length
+ * of the answer. */
   struct qregs r;
   int i;
 
   for (i = 0; i < 8; i++) r.d[i] = 0;
   for (i = 0; i < 6; i++) r.a[i] = 0;
-  blk[6] = row;
-  r.d[0] = 0x11;			/* MT.IPCOM */
+  r.d[0] = 0x11;
   r.a[3] = (long) blk;
   r.trap = 1;
   qdos(&r);
   return (int)(r.d[1] & 0xFF);
+}
+
+int qd_hermes()
+{
+/* Is the IPC a Hermes?  The order $C with 9 turns on its extensions, and then the test
+ * order $F answers the complement of its byte.  For an 8049, $C 9 is $C 1: the
+ * microdrive sensitivity line stays as it was, high. */
+  static char on[8]  __attribute__((aligned(2))) = { 0xC, 1, 0, 0, 0, 0, 9, 1 };
+  static char tst[8] __attribute__((aligned(2))) = { 0xF, 1, 0, 0, 0, 2, 0, 2 };
+
+  ipcom(on);
+  tst[6] = 0x5A;
+  if (ipcom(tst) != 0xA5) return 0;
+  tst[6] = 0x0F;
+  return ipcom(tst) == 0xF0;
+}
+
+void qd_rxbaud(line, code)
+int line, code;
+{
+/* Hermes (RXBAUD%): line 0 or 1 receives at the speed 'code' whatever MT.BAUD says ($40). */
+  static char blk[10] __attribute__((aligned(2))) = { 0xC, 2, 0, 0, 0, 8, 13, 0, 2 };
+
+  blk[7] = (line << 7) | 0x40 | code;
+  ipcom(blk);
+}
+
+long qd_txbaud(line, code)
+int line, code;
+{
+/* Minerva: line 0 or 1 sends at the speed 'code' whatever the plain MT.BAUD says ($10).
+ * An error in the other ROMs. */
+  struct qregs r;
+  return call(1, 0x12, 0xFF80L | (line << 6) | 0x10 | code, 0L, 0L, 0L, 0L, &r);
+}
+
+int qd_keyrow(row)
+int row;
+{
+  /* IPC command 9: KEYROW.  Returns the 8 key bits of matrix row ROW. */
+  static char blk[8] __attribute__((aligned(2))) = { 9, 1, 0, 0, 0, 0, 0, 2 };
+
+  blk[6] = row;
+  return ipcom(blk);
 }
 
 long qd_rjob(job)

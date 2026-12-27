@@ -22,8 +22,9 @@ _CONST char *name, *mode;
   FILE *fp;
   int fd, flags = 0;
 
-  for (i = 0; _io_table[i] != 0; i++)
-	if (i >= NFILES) return((FILE *)NULL);
+  for (i = 0; i < NFILES && _io_table[i] != 0; i++)
+	;
+  if (i >= NFILES) return((FILE *)NULL);
 
   switch (*mode) {
 

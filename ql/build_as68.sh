@@ -10,7 +10,7 @@ CF="-std=gnu89 -U__STDC__ -D_POSIX_SOURCE -D_MINIX -DMINIX -DMINIXOBJ -DLABELDIF
 OBJS=
 for f in cbuf gen lex main ops opt parse pass scan sym cross minixobj; do
 	o=build/as68/$f.o
-	m68k-linux-gnu-gcc $CF -c $V/$f.c -o $o 2>build/as68/$f.err || { echo "CC FAIL $f"; head -5 build/as68/$f.err; continue; }
+	tools/mcc $CF -c $V/$f.c -o $o 2>build/as68/$f.err || { echo "CC FAIL $f"; head -5 build/as68/$f.err; continue; }
 	OBJS="$OBJS $o"
 done
 python3 tools/mkexe.py build/bin/as68 -s ${ASSTACK:-120000} $L/crtso.o $OBJS $L/libc.a $LG 2>build/as68/link.err || { echo "LINK FAIL"; grep "undefined reference" build/as68/link.err | sed 's/.*undefined/undefined/' | sort | uniq -c | sort -rn | head -20; exit 1; }

@@ -47,8 +47,8 @@ char *argv[];
   close(fd);
 
   if (argc == 1) {
-	p = num + sizeof(num);
-	*--p = '\n';
+	p = num + sizeof(num) - 1;
+	*p = '\n';
 	mid = lo;
 	do *--p = '0' + mid % 10; while ((mid /= 10) != 0);
 	write(1, p, (int) (num + sizeof(num) - p));

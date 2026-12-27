@@ -278,10 +278,26 @@ Card it is not kept across a reboot (see `ql/doc/TODO.md`).
 
 ## Serial ports
 
-`/dev/tty1` = QDOS `ser1`, `/dev/tty2` = `ser2` (speed and parity with `stty`,
-one baud rate for both lines). `kermit` and ZMODEM (`rz`/`sz`) work on them;
-see [ql/doc/SERIAL.md](ql/doc/SERIAL.md) for the limits and the evaluation of
-direct access with a Hermes.
+`/dev/tty1` = QDOS `ser1`, `/dev/tty2` = `ser2`. `stty` sets the speed, the
+parity and the handshake at any moment, and the setting stays until the next
+`stty` or reboot:
+
+```
+stty 9600 cts </dev/tty1      # send only while the other end allows it (ser1h)
+stty -cts </dev/tty1          # ignore the handshake line (ser1i, the default)
+```
+
+A QL has one baud rate for both lines; with a **Hermes** in place of the 8049 the
+kernel gives each line its own (to send at two speeds at once, Minerva is also
+needed). `kermit` and ZMODEM (`rz`/`sz`) work on them.
+
+**Printer**: `/dev/lp` is `ser1`, so `lpr FILE` prints there. Set the line first, for
+example in `/etc/rc`: `stty 9600 cts </dev/lp`. For a printer on `ser2`:
+`rm /dev/lp; ln /dev/tty2 /dev/lp`. A system installed before this change must replace
+its old `/dev/lp` (`rm /dev/lp; ln /dev/tty1 /dev/lp`).
+
+See [ql/doc/SERIAL.md](ql/doc/SERIAL.md) for the signals of the connectors, the
+limits and the evaluation of direct access with a Hermes.
 
 ## What is in `/usr` (WIN image)
 
@@ -304,6 +320,8 @@ console (`TERM=minix`). `mdb` is not ported (`de` is):
 | `ql/mkusr.sh DEST` | build the contents of `/usr` (used by `mkwin`): commands, dictionary, man pages |
 | `ql/mkman.py DEST` | pack `ql/doc/man/*.txt` into the archive read by `man` |
 | `ql/tools/type.py`, `ql/tools/runcmds.py` | type text into the emulator and print the console (tests; `runcmds.py` can also connect `ser1` to a host pty) |
+| `ql/tools/mcc` | the compiler of every `build*.sh`: GCC with the options Minix needs, fails on `-mshort` pointer miscompiles |
+| `ql/test/regress.py [-r RAMTOP] [test...]` | regression run of the commands in a private sQLux |
 | `ql/tools/chk65536.sh file.c` | find GCC `-mshort` pointer miscompiles in a source file |
 
 Disk images use the `.img` extension.

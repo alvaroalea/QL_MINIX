@@ -187,7 +187,8 @@ code_int maxmaxcode = 1 << BITS;	/* should NEVER generate this code */
 #	define CODETABSIZE ((unsigned)(HSIZE*sizeof(unsigned short)))
 
 
-#define htabof(i)	htab[i]
+/* The table has 36 KB: with 16 bit ints the offset must be added as a long */
+#define htabof(i)	(*(count_int *)((long)htab + ((long)(i) * sizeof(count_int))))
 #define codetabof(i)	codetab[i]
 #endif	/* XENIX_16 */
 code_int hsize = HSIZE;			/* for dynamic table sizing */
@@ -1495,7 +1496,7 @@ void cl_hash(hsize)		/* reset code table */
 #else
 /* MINIX and all non-PC machines do it this way */	
 #ifndef XENIX_16	/* Normal machine */
-	REGISTER count_int *htab_p = htab+hsize;
+	REGISTER count_int *htab_p = &htabof(hsize);
 #else
 	REGISTER j;
 	REGISTER long k = hsize;

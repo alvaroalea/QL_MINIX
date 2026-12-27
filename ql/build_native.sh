@@ -19,7 +19,7 @@ for f in $S/lib/ansi/*.c $S/lib/posix/*.c $S/lib/other/*.c lib/*.c; do
 	o=$B/obj/$(basename $f .c)
 	opt=-O2
 	case $f in */regsub.c) opt=-O0;; esac
-	m68k-linux-gnu-gcc $CF $opt -S $f -o $o.s
+	tools/mcc $CF $opt -S $f -o $o.s
 	sed -i -f rt/c68fp.sed $o.s
 	$AS -Fminix -o $o.o $o.s 2>&1 | grep -E "^(error|fatal)" || true
 	[ -f $o.o ] || echo "AS FAIL $f"
@@ -29,13 +29,13 @@ done
 for g in fabs modf floor ceil ldexp frexp fmod sqrt exp log log10 pow trig atan atan2 asin acos sinh cosh tanh; do
 	case $g in trig) D="-DM_sin=1 -DM_cos=1 -DM_tan=1";; *) D="-DM_$g=1";; esac
 	o=$B/obj/m_$g
-	m68k-linux-gnu-gcc $CF -O2 -DM_ALL=0 $D -S lib/math.c -o $o.s
+	tools/mcc $CF -O2 -DM_ALL=0 $D -S lib/math.c -o $o.s
 	sed -i -f rt/c68fp.sed $o.s
 	$AS -Fminix -o $o.o $o.s 2>&1 | grep -E "^(error|fatal)" || true
 	[ -f $o.o ] || echo "AS FAIL math $g"
 done
 # soft-float for c68 (see rt/softdf.c) and its comparison glue (as68 syntax, needs build/host/as68)
-m68k-linux-gnu-gcc $CF -O2 -DC68FP -S rt/softdf.c -o $B/obj/softdf.s
+tools/mcc $CF -O2 -DC68FP -S rt/softdf.c -o $B/obj/softdf.s
 $AS -Fminix -o $B/obj/softdf.o $B/obj/softdf.s 2>&1 | grep -E "^(error|fatal)" || true
 [ -f $B/obj/softdf.o ] || echo "AS FAIL softdf"
 if [ -x build/host/as68 ]; then build/host/as68 rt/as68/c68fp.s -o $B/obj/c68fp.o; else echo "no build/host/as68: c68fp.o skipped"; fi

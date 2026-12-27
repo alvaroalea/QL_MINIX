@@ -118,7 +118,11 @@ PUBLIC struct dmap dmap[] = {
     tty_open,  rw_dev,      no_call,    TTY,         /* 4 = /dev/tty0 */
 #endif
     no_call,   rw_dev2,     no_call,    TTY,         /* 5 = /dev/tty  */
+#if (MACHINE == QL)
+    no_dev,    rw_dev,      no_call,    PRINTER,     /* 6 = not used: /dev/lp is a serial line */
+#else
     no_call,   rw_dev,      no_call,    PRINTER,     /* 6 = /dev/lp   */
+#endif
 #if (MACHINE == QL)
     no_call,   rw_dev,      no_call,    FLOPPY,      /* 7 = /dev/fm0  */
     no_call,   rw_dev,      no_call,    FLOPPY,      /* 8 = /dev/qlctl */

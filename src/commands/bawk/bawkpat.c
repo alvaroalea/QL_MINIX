@@ -40,7 +40,7 @@ char    *patbuf;                /* where to put compiled pattern */
                         *patptr++ = ENDPAT;
                         spp = patptr;           /* Save pattern end     */
                         while (--patptr > lp)   /* Move pattern down... */
-                                *patptr = patptr[-1];   /* one byte     */
+                                *patptr = *(char *) ((long) patptr - 1L);   /* one byte     */
                         *patptr =   (c == '*') ? STAR :
                                 (c == '-') ? MINUS : PLUS;
                         patptr = spp;           /* Restore pattern end  */

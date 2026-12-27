@@ -67,16 +67,23 @@ int n;
   return(0);
 }
 
-static void send(cmd)
-char *cmd;
+static void send(cmd, file)
+char *cmd, *file;
 {
   int fd;
 
   if ((fd = open(CTL, O_WRONLY)) < 0) die(CTL, strerror(errno));
   if (write(fd, cmd, strlen(cmd)) < 0) {
-	if (errno == EBUSY) die("the root device cannot be changed", (char *) 0);
-	if (errno == ENOENT) die("cannot open that QDOS file", (char *) 0);
-	die("write " CTL, strerror(errno));
+	switch (errno) {
+	case EPERM:  die("the root device cannot be changed", (char *) 0);
+	case ENOENT: die(file, "QDOS does not find that file");
+	case EBUSY:  die(file, "in use by another QDOS program");
+	case EEXIST: die(file, "already mapped, see fmap");
+	case EINVAL: die(file, "bad QDOS name");
+	case EROFS:  die(file, "write protected");
+	case EIO:    die(file, "QDOS cannot open it");
+	}
+	die(file, strerror(errno));
   }
   close(fd);
 }
@@ -124,7 +131,7 @@ char *argv[];
 	if ((n = devnum(argv[2])) < 0) die("bad device number", argv[2]);
 	if (busy(n)) die("device is mounted, umount it first", argv[2]);
 	sprintf(cmd, "fm%d", n);
-	send(cmd);
+	send(cmd, argv[2]);
 	exit(0);
   }
   if (argc != 3) {
@@ -135,6 +142,6 @@ char *argv[];
   if (strlen(argv[2]) > 39) die("file name too long", argv[2]);
   if (busy(n)) die("device is mounted, umount it first", argv[1]);
   sprintf(cmd, "fm%d %s", n, argv[2]);
-  send(cmd);
+  send(cmd, argv[2]);
   exit(0);
 }

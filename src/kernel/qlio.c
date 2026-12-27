@@ -70,7 +70,9 @@ PRIVATE struct rs_struct {
   char *rs_next;		/* pointer to next char to output */
   char rs_buf[RS_BUF_SIZE];	/* output buffer */
   int rs_baud, rs_parity, rs_bits;	/* wanted line parameters */
+  int rs_cts;			/* wait for the handshake line to send */
   int rs_reconf;		/* parameters changed: reopen */
+  int rs_used;			/* somebody has read or written the line */
 } rs_struct[NR_RS_LINES];
 
 /* Geometry of the direct sector devices.  cyl == 0: not known yet; for sdN it is
@@ -193,6 +195,26 @@ char *a, *b;
   return(*a - *b);
 }
 
+PRIVATE int fm_twin(name, dev)
+char *name;
+int dev;
+{
+/* Which other /dev/fmX is mapped to this QDOS file?  -1 if none.  Two cannot share
+ * it: QDOS opens it for one only, and FS would keep two different caches of it.
+ * QDOS names are the same in capitals and small letters. */
+  register char *a, *b;
+  int i;
+
+  for (i = 0; i < NR_FM; i++) {
+	if (i == dev || ql_fm[i][0] == 0) continue;
+	for (a = name, b = ql_fm[i]; *a; a++, b++)
+		if (*a != *b && ((*a ^ *b) != 0x20 || (*a | 0x20) < 'a' || (*a | 0x20) > 'z'))
+			break;
+	if (*a == *b) return(i);	/* both at the end */
+  }
+  return(-1);
+}
+
 PRIVATE void qcat(d, a, b)
 char *d, *a, *b;
 {
@@ -213,7 +235,7 @@ PRIVATE void qdos_init()
   if (ql_fm[1][0] == 0) {	/* only if the file is there, so rc can tell */
 	char name[FM_NAMELEN + 16];
 	qcat(name, ql_rootname, "minix_usr");
-	if (qd_open(name, 0, &ch) == 0) {
+	if (fm_twin(name, 1) < 0 && qd_open(name, 0, &ch) == 0) {
 		qd_close(ch);
 		qcat(ql_fm[1], "", name);
 	}
@@ -228,9 +250,6 @@ PRIVATE void qdos_init()
 	rs_struct[i].rs_baud = DEF_BAUD;
 	rs_struct[i].rs_parity = NONE;
 	rs_struct[i].rs_bits = 8;
-#ifndef QLIO_NOSER
-	rs_open(i);
-#endif
   }
 }
 
@@ -241,7 +260,8 @@ PRIVATE void qdos_init()
  *   read:   one line per mapped device, "fmN NAME" ("fmN NAME open" once the
  *           QDOS file is open)
  *   write:  "fmN NAME" maps /dev/fmN to the QDOS file NAME (the file is opened
- *           now, so a bad name fails here); "fmN" removes the mapping.
+ *           now, so a bad name fails here: ENOENT not found, EBUSY in use in
+ *           QDOS, EEXIST another fmN has it...); "fmN" removes the mapping.
  *           "fdN C H S BASE", "fdN rw",
  *           "fdN ro": geometry and write permission of the sector devices fdN and sdN.
  * The root device cannot be changed.  The kernel does not know what is mounted:
@@ -306,7 +326,7 @@ register message *mp;
   char cmd[CTL_CMDLEN + 1], *p;
   phys_bytes user;
   int n, dev, len;
-  long ch;
+  long ch, err;
 
   if ((mp->DEVICE & 0xFF) != 0) return(ENXIO);
   rp = proc_addr(mp->PROC_NR);
@@ -338,15 +358,20 @@ register message *mp;
   if (*p != 0 && *p != ' ') return(EINVAL);
   while (*p == ' ') p++;
   if (strlen_(p) >= FM_NAMELEN) return(EINVAL);
-  if (boot_parameters.bp_rootdev == (MAJ_FM << 8) + dev) return(EBUSY);
+  if (boot_parameters.bp_rootdev == (MAJ_FM << 8) + dev) return(EPERM);
 
   if (*p == 0) {				/* unmap */
 	if (dchan[dev]) { qd_close(dchan[dev]); dchan[dev] = 0; }
 	ql_fm[dev][0] = 0;
 	return(mp->COUNT);
   }
-  if (qd_open(p, 0, &ch) != 0) return(ENOENT);	/* validate the file now */
-  if (dchan[dev]) qd_close(dchan[dev]);
+  if (fm_twin(p, dev) >= 0) return(EEXIST);
+  if (dchan[dev]) {		/* it may be the same file: free it first */
+	qd_close(dchan[dev]);
+	dchan[dev] = 0;
+  }
+  err = qd_open(p, 0, &ch);			/* validate the file now */
+  if (err != 0) return(qerrno(err));
   dchan[dev] = ch;
   qcat(ql_fm[dev], "", p);
   return(mp->COUNT);
@@ -993,7 +1018,8 @@ register message *mp;
   if (user == 0) return(EINVAL);
 
   if (dchan[drive] == 0) {
-	if (qd_open(ql_fm[drive], 0, &ch) != 0) return(EIO);
+	err = qd_open(ql_fm[drive], 0, &ch);
+	if (err != 0) return(qerrno(err));	/* no file, in use... */
 	dchan[drive] = ch;
   }
   ch = dchan[drive];
@@ -1141,6 +1167,56 @@ PRIVATE void kbd_poll()
 /*===========================================================================*
  *				serial lines				     *
  *===========================================================================*/
+/* The speed of the lines.  A QL has one for both, so the last line opened or changed
+ * sets it.  A Hermes in place of the 8049 receives at a different speed on each
+ * line, and Minerva can also send at different speeds; with another ROM a line sets
+ * the speed to send when it has something to send (rs_txspeed). */
+PRIVATE int hermes = -1;	/* 1 there is a Hermes, 0 there is not, -1 not known yet */
+PRIVATE int tx_split;		/* the ROM sends at a different speed on each line */
+PRIVATE int tx_baud;		/* else: the speed set with MT.BAUD */
+
+PRIVATE int rs_code(baud)
+int baud;
+{
+/* The code of a speed: 0..7 = 19200, 9600 ... 300, 75; -1 = the QL does not have it. */
+  int c, b;
+
+  for (c = 0, b = 19200; c < 7; c++, b /= 2) if (b == baud) return(c);
+  return(baud == 75 ? 7 : -1);
+}
+
+PRIVATE void rs_speed(i)
+int i;
+{
+  int c;
+  struct rs_struct *rs = &rs_struct[i];
+
+  if (hermes < 0) hermes = qd_hermes();
+  if (hermes) {
+	if ((c = rs_code(rs->rs_baud)) < 0) return;
+	qd_rxbaud(i, c);
+	tx_split = (qd_txbaud(i, c) == 0);
+	return;
+  }
+  if (rs->rs_baud != tx_baud) {
+	qd_baud(rs->rs_baud);
+	tx_baud = rs->rs_baud;
+  }
+}
+
+PRIVATE void rs_txspeed(i)
+int i;
+{
+/* Hermes without Minerva: line i is going to send. */
+  int j;
+
+  if (!hermes || tx_split || rs_struct[i].rs_baud == tx_baud) return;
+  for (j = 0; j < NR_RS_LINES; j++)
+	if (j != i && rs_struct[j].rs_left > 0) return;	/* not under the other one */
+  tx_baud = rs_struct[i].rs_baud;
+  qd_baud(tx_baud);
+}
+
 PRIVATE void rs_open(i)
 int i;
 {
@@ -1149,22 +1225,22 @@ int i;
   char name[16];
   long ch;
   int n = 0;
-  static long last_baud;
 
   if (rs->rs_chan) { qd_close(rs->rs_chan); rs->rs_chan = 0; }
   name[n++] = 's'; name[n++] = 'e'; name[n++] = 'r';
   name[n++] = '1' + i;
-  if (rs->rs_baud != last_baud) {
-	qd_baud(rs->rs_baud);
-	last_baud = rs->rs_baud;
-  }
-  /* SERn[parity][handshake][protocol]: parity o/e (none = omitted), i = ignore handshake
-   * (CTS is often not wired), r = raw (no CR/LF or ^Z processing).  Try the
-   * full name, then fall back to shorter ones the driver may prefer. */
+  rs_speed(i);
+  /* SERn[parity][handshake][protocol]: parity o/e (none = omitted), i = ignore the
+   * handshake (the default: the line is often not wired) or h = wait for it to send
+   * (stty cts), r = raw (no CR/LF or ^Z processing).  Try the full name, then fall
+   * back to shorter ones the driver may prefer (they mean h). */
   {
 	static char *sfx[] = { "ir", "r", "" };
 	int e, t, k, p0 = n;
-	char par = (rs->rs_parity == ODD ? 'o' : rs->rs_parity == EVEN ? 'e' : 0);
+	char par;
+
+	sfx[0] = rs->rs_cts ? "hr" : "ir";
+	par = (rs->rs_parity == ODD ? 'o' : rs->rs_parity == EVEN ? 'e' : 0);
 	for (t = 0; t < 4; t++) {
 		n = p0;
 		if (t == 0 && par) name[n++] = par;
@@ -1187,7 +1263,19 @@ PRIVATE void rs_poll()
   for (i = 0; i < NR_RS_LINES; i++) {
 	rs = &rs_struct[i];
 	if (rs->rs_reconf) rs_open(i);
-	if (rs->rs_chan == 0) continue;
+	if (rs->rs_chan == 0) {
+		if (rs->rs_used && rs->rs_busy) {	/* QDOS has no such port */
+			s = lock();
+			tp = &tty_struct[i + NR_CONS];
+			rs->rs_left = 0;
+			tp->tty_outleft = 0;
+			tp->tty_cum = EIO;
+			rs->rs_used = FALSE;		/* the next access tries again */
+			rs_write_done(i + NR_CONS);
+			restore(s);
+		}
+		continue;
+	}
 
 	/* input */
 	for (n = 0; n < 64; n++) {
@@ -1202,6 +1290,7 @@ PRIVATE void rs_poll()
 		restore(s);
 	}
 	/* output */
+	if (rs->rs_left > 0) rs_txspeed(i);
 	while (rs->rs_left > 0) {
 		if (qd_sbyte(rs->rs_chan, *rs->rs_next & 0xFF, 0) != 0) break;
 		s = lock();
@@ -1420,8 +1509,26 @@ PUBLIC void init_rs232()
 	rs->rs_busy = FALSE;
 	rs->rs_baud = DEF_BAUD;
 	rs->rs_parity = NONE;
-	rs->rs_reconf = 1;	/* open the channel at the first poll */
+	rs->rs_cts = FALSE;
+	rs->rs_reconf = 0;
+	rs->rs_used = FALSE;	/* the channel is opened by rs_use() */
   }
+}
+
+PUBLIC void rs_use(line)
+int line;			/* any tty line number */
+{
+/* A process reads or writes the line: the first time, have its channel opened.
+ * A line that nobody uses stays closed: with both open, the 8049 shares its only
+ * receiver between them, and a sender that ignores the handshake (a mouse) could
+ * lose bytes or have them delivered to the other line. */
+  struct rs_struct *rs;
+
+  if (line < NR_CONS || line >= NR_CONS + NR_RS_LINES) return;
+  rs = &rs_struct[line - NR_CONS];
+  if (rs->rs_used) return;
+  rs->rs_used = TRUE;
+  rs->rs_reconf = 1;
 }
 
 PUBLIC void set_uart(line, mode, speeds)
@@ -1430,7 +1537,7 @@ int mode;			/* sgtty.h sg_mode word */
 int speeds;			/* low byte is input speed, next is output */
 {
 /* Record the line parameters; the I/O task reopens the QDOS channel. */
-  int in_baud, parity;
+  int in_baud, parity, cts;
   struct rs_struct *rs = &rs_struct[line - NR_CONS];
 
   in_baud = 100 * (speeds & BYTE);
@@ -1438,10 +1545,12 @@ int speeds;			/* low byte is input speed, next is output */
   parity = NONE;
   if (mode & ODDP) parity = ODD;
   if (mode & EVENP) parity = EVEN;
-  if (in_baud != rs->rs_baud || parity != rs->rs_parity) {
+  cts = (mode & CTSFLOW) != 0;
+  if (in_baud != rs->rs_baud || parity != rs->rs_parity || cts != rs->rs_cts) {
 	rs->rs_baud = in_baud;
 	rs->rs_parity = parity;
-	rs->rs_reconf = 1;
+	rs->rs_cts = cts;
+	if (rs->rs_used) rs->rs_reconf = 1;
   }
   tty_struct[line].tty_speed = (((100 * ((speeds >> 8) & BYTE)) / 100) << 8) | (in_baud / 100);
 }

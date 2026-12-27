@@ -6,6 +6,8 @@
 #include <stdio.h>
 #include "bawk.h"
 
+extern char *strcpy();
+
 #define MAXARGS         10      /* max # of arguments to a builtin func */
 #define F_PRINT         1
 #define F_PRINTF        2
@@ -153,7 +155,7 @@ function( funcnum )
                 pushint( (INT)strlen( args[0].dptr ) );
                 break;
         case F_STRCPY:  /* copy second string argument to first string */
-                pushint( (INT)strcpy( args[0].dptr, args[1].dptr ) );
+                pushint( (INT)(char *)strcpy( args[0].dptr, args[1].dptr ) );
                 break;
         case F_STRCMP:  /* compare two strings */
                 pushint( (INT)strcmp( args[0].dptr, args[1].dptr ) );

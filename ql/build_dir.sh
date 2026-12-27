@@ -40,7 +40,7 @@ CF="-std=gnu89 -U__STDC__ -D_POSIX_SOURCE -D_MINIX -m68000 -mshort -ffreestandin
 O=build/cmd/$D; mkdir -p $O build/bin
 OBJS=
 for f in $SRCS; do
-	m68k-linux-gnu-gcc $CF -c $SRCDIR/$f.c -o $O/$f.o 2>$O/$f.err || { echo "CC FAIL $D/$f"; head -5 $O/$f.err; exit 1; }
+	tools/mcc $CF -c $SRCDIR/$f.c -o $O/$f.o 2>$O/$f.err || { echo "CC FAIL $D/$f"; head -5 $O/$f.err; exit 1; }
 	OBJS="$OBJS $O/$f.o"
 done
 python3 tools/mkexe.py build/bin/$NAME $STACK $L/crtso.o $OBJS $L/libc.a $LG 2>$O/link.err || { echo "LINK FAIL $D"; grep -v '^$' $O/link.err | tail -8; exit 1; }

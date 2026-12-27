@@ -180,7 +180,7 @@ char	**argv;
 	av++;
 	time(&curtime);
 	vect = (long) curtime;
-	srand(vect);
+	srand((int) vect);
 	opencode = 'w';
 	prio = PRIO;
 

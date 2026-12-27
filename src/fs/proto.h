@@ -16,6 +16,7 @@ int dev_io();
 int do_ioctl();
 int dev_open();
 void no_call();
+void no_dev();
 void rw_dev();
 void rw_dev2();
 void ql_close();

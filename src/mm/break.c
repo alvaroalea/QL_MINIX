@@ -94,7 +94,11 @@ vir_bytes sp;			/* new value of sp */
   /* Add a safety margin for future stack growth. Impossible to do right. */
 #define SAFETY_BYTES  (384 * sizeof(char *))
 #define SAFETY_CLICKS ((SAFETY_BYTES + CLICK_SIZE - 1) / CLICK_SIZE)
-  gap_base = mem_dp->mem_vir + data_clicks + SAFETY_CLICKS;
+  gap_base = mem_dp->mem_vir + data_clicks;
+  /* The margin is for growing data.  Asking the stack for it again killed every program that
+   * filled its memory, before it could say so.
+   */
+  if (data_clicks > mem_dp->mem_len) gap_base += SAFETY_CLICKS;
   if (lower < gap_base) return(ENOMEM);	/* data and stack collided */
 
   /* Update data length (but not data orgin) on behalf of brk() system call. */

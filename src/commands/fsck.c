@@ -1020,7 +1020,7 @@ off_t pos;
 	return(0);
   }
   nfreezone--;
-  if (bitset(spec_zmap, bit)) errzone("found", ino, zno, level, pos, bit);
+  if (bitset(spec_zmap, bit)) errzone("found", zno, level, pos);
   setbit(zmap, bit);
   return(1);
 }

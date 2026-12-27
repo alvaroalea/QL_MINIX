@@ -34,7 +34,7 @@
 
 #ifdef SIG_IGN	/* even more ugly... */
 #	undef SIG_IGN
-#	define SIG_IGN 1
+#	define SIG_IGN ((void (*)()) 1)
 #endif	/* SIG_IGN */
 
 #ifndef BITS8	/* new-style UNIX or MINIX */

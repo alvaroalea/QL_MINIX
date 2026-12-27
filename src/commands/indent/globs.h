@@ -21,6 +21,7 @@
  */
 
 #include <stdio.h>
+extern char *realloc();
 
 #define BACKSLASH '\\'
 #define bufsize 200			/* size of internal buffers */

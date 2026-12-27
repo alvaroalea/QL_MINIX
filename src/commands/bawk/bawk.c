@@ -32,7 +32,7 @@ char **argv;
         Filename = (char *) 0;
         Linecount = 0;
         Saw_break = 0;
-        Stackptr = Stackbtm - 1;
+        Stackptr = (struct item *) ((long) Stackbtm - (long) sizeof(struct item));	/* longs: see ql/tools/mcc */
         Stacktop = Stackbtm + MAXSTACKSZ;
         Nextvar = Vartab;
 

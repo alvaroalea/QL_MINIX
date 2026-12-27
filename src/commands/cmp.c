@@ -62,6 +62,23 @@ char *argv[];
   exit(exit_status);
 }
 
+/* Read a whole buffer: a pipe can give less than asked for before its end. */
+int fill(fd, buf)
+int fd;
+char *buf;
+{
+  int n, got;
+
+  got = 0;
+  while (got < BLOCK_SIZE) {
+	n = read(fd, buf + got, BLOCK_SIZE - got);
+	if (n < 0) return(n);
+	if (n == 0) break;
+	got += n;
+  }
+  return(got);
+}
+
 cmp(fd1, fd2)
 int fd1, fd2;
 {
@@ -73,8 +90,8 @@ int fd1, fd2;
   line_cnt = 1L;
   exit_status = 0;
   do {
-	n1 = read(fd1, buf1, BLOCK_SIZE);
-	n2 = read(fd2, buf2, BLOCK_SIZE);
+	n1 = fill(fd1, buf1);
+	n2 = fill(fd2, buf2);
 	n = (n1 < n2) ? n1 : n2;
 	if (n < 0) {
 		printf("cmp: Error on %s\n", (n1 < 0) ? file_1 : file_2);
@@ -108,8 +125,8 @@ int fd1, fd2;
   int n1, n2;
 
   while (1) {
-	n1 = read(fd1, buf1, BLOCK_SIZE);
-	n2 = read(fd2, buf2, BLOCK_SIZE);
+	n1 = fill(fd1, buf1);
+	n2 = fill(fd2, buf2);
 	if (n1 != n2) return(1);	/* Bug! - depends on buffering */
 	if (n1 == 0) return(0);
 	if (n1 < 0) return(1);

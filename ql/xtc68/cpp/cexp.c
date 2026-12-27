@@ -285,7 +285,7 @@ int yyparse(void) {
      Waste one element of value and location stack
      so that they stay on the same level as the state stack.  */
 
-  yyssp = yyss - 1;
+  yyssp = (short *) ((long) yyss - (long) sizeof(short));	/* longs: see ql/tools/mcc */
   yyvsp = yyvs;
 #ifdef YYLSP_NEEDED
   yylsp = yyls;
@@ -751,7 +751,7 @@ yyreduce:
 
 #if YYDEBUG != 0
   if (yydebug) {
-    short *ssp1 = yyss - 1;
+    short *ssp1 = (short *) ((long) yyss - (long) sizeof(short));
     fprintf(stderr, "state stack now");
     while (ssp1 != yyssp)
       fprintf(stderr, " %d", *++ssp1);
@@ -872,7 +872,7 @@ yyerrpop: /* pop the current state because it cannot handle the error token */
 
 #if YYDEBUG != 0
   if (yydebug) {
-    short *ssp1 = yyss - 1;
+    short *ssp1 = (short *) ((long) yyss - (long) sizeof(short));
     fprintf(stderr, "Error: state stack now");
     while (ssp1 != yyssp)
       fprintf(stderr, " %d", *++ssp1);

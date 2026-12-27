@@ -11,14 +11,14 @@ mkdir -p build/games build/games.lib $O build/bin
 LG=$(m68k-linux-gnu-gcc -m68000 -mshort -print-libgcc-file-name)
 CF="-std=gnu89 -U__STDC__ -D_POSIX_SOURCE -D_MINIX -DQLMINIX -m68000 -mshort -ffreestanding -fno-pic -fno-ivopts -fno-tree-slsr -fno-tree-scev-cprop -fno-store-merging -fno-expensive-optimizations -fno-tree-ch -fno-tree-forwprop -mstrict-align -fcommon -w -nostdinc -I../2.11bsd/usr.lib/libcurses -I../src/include -I$GC -include sys/types.h -include $GC/compat.h"
 OPT=${GOPT:--Os}
-cc() { m68k-linux-gnu-gcc $CF $OPT "$@"; }
+cc() { tools/mcc $CF $OPT "$@"; }
 
 compat() {
 	# libgames.a: what the games need beyond libc (only the members that are referenced get linked)
 	local objs=
 	for f in compat compat_tty compat_math compat_printf; do cc -DCOMPAT_PLAIN_PRINTF -c $GC/$f.c -o $O/$f.o || return 1; objs="$objs $O/$f.o"; done
 	# soft-float for the plain 68000 (libgcc's is 68020/68881 code), see rt/softdf.c
-	m68k-linux-gnu-gcc ${CF%% -include*} -O2 -c rt/softdf.c -o $O/softdf.o || return 1
+	tools/mcc ${CF%% -include*} -O2 -c rt/softdf.c -o $O/softdf.o || return 1
 	rm -f $O/libgames.a; m68k-linux-gnu-ar rcs $O/libgames.a $objs $O/softdf.o
 }
 

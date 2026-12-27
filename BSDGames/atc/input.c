@@ -330,7 +330,7 @@ gettoken()
 				exit(0);	/* oops */
 			}
 
-			wait(0);
+			wait((int *) 0);
 			tcsetattr(fileno(stdin), TCSADRAIN, &tty_new);
 #ifdef BSD
 			itv.it_value.tv_sec = 0;

@@ -43,6 +43,9 @@
 #include "kbd.h"
 #include "mgr.h"
 #include "mouse_get.h"
+#ifdef QLMINIX
+extern void ms_restore(void);	/* mouse.c */
+#endif
 #include "set_mode.h"
 #include "sigdata.h"
 #include "startup.h"
@@ -445,6 +448,9 @@ void suspend(void)
    bit_textscreen();
    reset_tty(0);
    kbd_reset();
+#ifdef QLMINIX
+   ms_restore();
+#endif
    close(mouse);
    reset_tty(0);
 

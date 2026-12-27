@@ -827,7 +827,7 @@ smartdrawtext(text, lno)
 			insch(*scan);
 			for (shift = old + COLS; --shift > build; )
 			{
-				shift[0] = shift[-1];
+				shift[0] = *(char *) ((long) shift - 1L);	/* longs: see ql/tools/mcc */
 			}
 			*build = *scan;
 		}

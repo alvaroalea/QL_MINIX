@@ -34,7 +34,23 @@
 #include <minix/type.h>
 #include "../fs/const.h"
 #include "../fs/type.h"
-#include "../fs/buf.h"
+
+/* The struct buf of the FS has only pointers to the blocks (QL port), so here is one with the
+ * block inside. */
+struct buf {
+  union {
+	char b__data[BLOCK_SIZE];
+	dir_struct b__dir[NR_DIR_ENTRIES];
+	zone_nr b__ind[NR_INDIRECTS];
+	d_inode b__inode[INODES_PER_BLOCK];
+  } b;
+};
+
+#define b_data   b.b__data
+#define b_dir    b.b__dir
+#define b_ind    b.b__ind
+#define b_inode  b.b__inode
+
 #include "../fs/super.h"
 
 

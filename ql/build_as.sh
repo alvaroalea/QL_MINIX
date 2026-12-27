@@ -11,7 +11,7 @@ CF="-std=gnu89 -U__STDC__ -D_POSIX_SOURCE -D_MINIX -DUNIX -DOUTMINIX -DSRCREADIN
 OBJS=
 for f in vasm atom expr symtab symbol error parse reloc hugeint cond listing source supp dwarf osdep output_minix cpus/m68k/cpu syntax/std/syntax minix_compat/stubs; do
 	o=build/as/$(basename $f).o
-	m68k-linux-gnu-gcc $CF -c $V/$f.c -o $o 2>build/as/$(basename $f).err || { echo "CC FAIL $f"; head -5 build/as/$(basename $f).err; continue; }
+	tools/mcc $CF -c $V/$f.c -o $o 2>build/as/$(basename $f).err || { echo "CC FAIL $f"; head -5 build/as/$(basename $f).err; continue; }
 	OBJS="$OBJS $o"
 done
 python3 tools/mkexe.py build/bin/as -s ${ASSTACK:-400000} $L/crtso.o $OBJS $L/libc.a $LG 2>build/as/link.err || { echo "LINK FAIL"; grep -c undefined build/as/link.err; grep "undefined reference" build/as/link.err | sed 's/.*undefined/undefined/' | sort | uniq -c | sort -rn | head -20; exit 1; }

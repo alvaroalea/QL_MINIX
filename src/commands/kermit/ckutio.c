@@ -1907,9 +1907,11 @@ ztime(s) char **s; {
 
 #ifdef V7
 #ifdef MINIX
-    int utime[2];			/* Venix way */
-    time(utime);
-    *s = ctime(utime);
+    char *ctime();
+    long utime;
+
+    time(&utime);
+    *s = ctime(&utime);
 #else
     char *asctime();			/* V7 way */
     struct tm *localtime();

@@ -8,4 +8,4 @@ FLOPPYOUT="diff od du wc"
 FLOPPYCMDS=$(for c in $ROOTCMDS; do case " $FLOPPYOUT " in *" $c "*) ;; *) echo -n "$c ";; esac; done)
 FLOPPYBLOCKS=452	# 906 sectors is what boot + qlboot + minix_img leave free (the file has 64 bytes more)
 # built here but not user commands (login2, pt, bad: system test programs), not in the images
-NOTUSR="login2 pt bad"
+NOTUSR="login2 pt bad c68.elf cpp.elf"	# (the .elf ones are the host's copies with symbols)

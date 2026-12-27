@@ -270,8 +270,8 @@ struct value *valp;
 
   if (!valp->nf_valid) return(valp->strval != NULL) ? valp->strval : "";
 
-  p = numbuf + sizeof numbuf;
-  *--p = '\0';
+  p = numbuf + sizeof numbuf - 1;
+  *p = '\0';
 
   if (valp->numval < 0) {
 	num = -(valp->numval);
