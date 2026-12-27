@@ -211,6 +211,9 @@ GCC -mshort pitfalls found while porting (check every new source):
   broke them at `-O2`, e.g. `df` did not split the `mtab` line.
 - Minix file systems made on the PC need their bitmaps in the 68000's big-endian word order
   (`tools/mkminixfs.py`); with the other order zones in use are allocated again.
+- What is added to a pointer is cut to 16 bits, even if it is a `long`: `(char *) p + (long) n` is
+  wrong from 32 KB on. Add as longs and cast at the end: `(char *) ((long) p + n)` (see `cp_mess`
+  in `src/kernel/proc.c`).
 - Names that clash with libc functions silently link to the program's variable:
   `whatsnew` had `char *index[]` (renamed `lineindex`), `cal` had a static function used before
   its definition.

@@ -165,6 +165,9 @@ its pipe with `O_NONBLOCK` because of this.
 - RAM disk: `bp_ramsize` is 0 today. Allow choosing the size from `qlboot`
   (`ram=NN`), and in `rc` do `mkfs /dev/ram N` + `mount /dev/ram /tmp`.
   Free memory after boot: 286 KB (MINIX = 371 KB).
+- **Fixed 2026-12-27: memory corruption after `fork`.** `cp_mess` (`src/kernel/proc.c`) cut the
+  distance to the shadow image to 16 bits, so with a shadow more than 32 KB away the message
+  went to other memory. With `ram=88` it hit the cached i-node of `/etc` and nobody could log in.
 - If `NR_BUFS` has to go above 48: add another chunk in `src/fs/buf.h` and
   `src/fs/main.c` (32,767-byte limit per object with `-mshort`).
 - Requested simultaneous mounts: root, usr, RAM, one fd and one hard disk. 48

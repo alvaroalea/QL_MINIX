@@ -567,16 +567,16 @@ message *src_m;			/* source message */
 register struct proc *dst_p;	/* destination proc entry */
 message *dst_m;			/* destination buffer */
 {
-  register vir_clicks clk;
-
-  if (clk = src_p->p_shadow) {
-	clk -= src_p->p_map[D].mem_phys;
-	src_m = (message *)((char *)src_m + ((phys_bytes)clk << CLICK_SHIFT));
-  }
-  if (clk = dst_p->p_shadow) {
-	clk -= dst_p->p_map[D].mem_phys;
-	dst_m = (message *)((char *)dst_m + ((phys_bytes)clk << CLICK_SHIFT));
-  }
+  /* Add the offsets as longs, not to a pointer: gcc -mshort cuts what is added
+   * to a pointer to 16 bits, so a shadow more than 32K away from the real image
+   * got the wrong address and the message was written over other memory.
+   */
+  if (src_p->p_shadow)
+	src_m = (message *)((long)src_m + (((long)src_p->p_shadow -
+			(long)src_p->p_map[D].mem_phys) << CLICK_SHIFT));
+  if (dst_p->p_shadow)
+	dst_m = (message *)((long)dst_m + (((long)dst_p->p_shadow -
+			(long)dst_p->p_map[D].mem_phys) << CLICK_SHIFT));
 #ifdef NEEDFSTRUCOPY
   phys_copy(src_m,dst_m,(phys_bytes) sizeof(message));
 #else
