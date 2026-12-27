@@ -1,0 +1,20 @@
+dskgeom, fd, sd
+dskgeom - geometry of the sector devices
+
+  dskgeom               list the devices with a geometry
+  dskgeom DEV           read DEV and show it
+  dskgeom DEV C H S [B] set cylinders, heads, sectors and
+                        number of the first sector
+  dskgeom DEV -w        allow writing
+  dskgeom DEV -r        read-only (the default)
+
+  /dev/fd0..fd3  whole floppy flp1_..flp4_, 720K
+  /dev/sd0..sd7  QubIDE partition win1_..win8_, its geometry
+                 is found by itself
+
+  No QDOS file may be open on the drive.  New file system:
+    dskgeom fd0 -w
+    mkfs /dev/fd0 720
+    mount /dev/fd0 /mnt
+  On sdN the size is the one in the last column.  mkfs destroys
+  the QDOS files of the disk or partition.

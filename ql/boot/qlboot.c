@@ -7,13 +7,14 @@
 #include <string.h>
 #include <stdlib.h>
 
-#define MINIMAL_RESERVE	0x10000UL	/* left to QDOS for its own heap */
+#define MINIMAL_RESERVE	0x10000UL	/* left free for QDOS: heap and slave blocks */
 #define NR_FM		16		/* /dev/fm0..fm15 (see qlio.c) */
 #define FM_NAMELEN	40
 #define DEV_FM0		0x700		/* root device number of /dev/fm0 */
 
 /* Command line (EXEC flp1_qlboot;"root=fm1 fm1=win1_my_root [image]"):
  *   root=fmN	which /dev/fmN is the root file system (default fm0)
+ *		or fdN / sdN: a whole floppy / QubIDE partition
  *   fmN=NAME	map /dev/fmN to the QDOS file NAME (default: fm0 = <dev>minix_root,
  *		fm1 = <dev>minix_usr, <dev> being where minix_img was found)
  *   NAME	anything else is the name of the Minix image to load
@@ -22,7 +23,7 @@ static char cmd[256];
 static char *imgname;
 static char fmname[NR_FM][FM_NAMELEN];
 static int fmset[NR_FM];
-static int rootfm = 0;
+static unsigned int rootdev = DEV_FM0;
 
 static int parse_args(int argc, char **argv)
 {
@@ -48,10 +49,18 @@ static int parse_args(int argc, char **argv)
 		}
 		*eq++ = 0;
 		if (!strcmp(p, "root")) {
-			if (strncmp(eq, "fm", 2) || (n = atoi(eq + 2)) < 0 || n >= NR_FM || !eq[2]) {
-				printf("qlboot: root=%s: only fm0..fm15 for now\n", eq); return -1;
+			if (!strncmp(eq, "fd", 2) && eq[2] >= '0' && eq[2] < '4' && !eq[3]) {
+				rootdev = 0x200 + eq[2] - '0';
+				continue;
 			}
-			rootfm = n;
+			if (!strncmp(eq, "sd", 2) && eq[2] >= '0' && eq[2] < '8' && !eq[3]) {
+				rootdev = 0x300 + eq[2] - '0';
+				continue;
+			}
+			if (strncmp(eq, "fm", 2) || (n = atoi(eq + 2)) < 0 || n >= NR_FM || !eq[2]) {
+				printf("qlboot: root=%s: use fm0..fm15, fd0..fd3 or sd0..sd7\n", eq); return -1;
+			}
+			rootdev = DEV_FM0 + n;
 		} else if (!strncmp(p, "fm", 2) && p[2] && (n = atoi(p + 2)) >= 0 && n < NR_FM) {
 			if (strlen(eq) >= FM_NAMELEN) { printf("qlboot: %s too long\n", eq); return -1; }
 			strcpy(fmname[n], eq);
@@ -76,6 +85,17 @@ static long alchp(unsigned long size, unsigned long *base)
 		: "a1", "a2", "a3", "d3", "memory", "cc");
 	*base = a0;
 	return d0;
+}
+
+static void rechp(unsigned long base)
+{
+	register long d0 __asm__("d0") = 0x19;		/* MT.RECHP */
+	register unsigned long a0 __asm__("a0") = base;
+
+	__asm__ volatile("trap #1"
+		: "+d"(d0), "+a"(a0)
+		:
+		: "d1", "d2", "d3", "a1", "a2", "a3", "memory", "cc");
 }
 
 static unsigned long be32(const unsigned char *p)
@@ -118,10 +138,18 @@ int main(int argc, char **argv)
 	for (size = 0x400000UL; size >= memlen + 0x4000UL; size -= 0x4000UL)
 		if (alchp(size, &got) == 0) break;
 	if (size < memlen + 0x4000UL) { printf("qlboot: no memory\n"); return 1; }
-	/* the block is [got, got+size): align to a click, keep a reserve */
+	/* Give the reserve back to QDOS: the drivers of real disks (QubIDE, floppy)
+	 * keep the sectors in slave blocks, which live in the free memory.  Without
+	 * them the /dev/fmN files on such a disk fail or get corrupted. */
+	if (size >= memlen + 0x4000UL + MINIMAL_RESERVE) {
+		rechp(got);
+		size -= MINIMAL_RESERVE;
+		if (alchp(size, &got) != 0) { printf("qlboot: no memory\n"); return 1; }
+	} else
+		printf("qlboot: little memory, none left free for QDOS\n");
+	/* the block is [got, got+size): align to a click */
 	base = (got + 255) & ~255UL;
-	top = (got + size - MINIMAL_RESERVE) & ~255UL;
-	if (top < base + memlen) top = (got + size) & ~255UL;
+	top = (got + size) & ~255UL;
 	memset((void *)base, 0, top - base);
 
 	if (fread((void *)base, 1, loadlen, f) != loadlen) {
@@ -143,11 +171,11 @@ int main(int argc, char **argv)
 	/* root device: boot_parameters.bp_rootdev and .bp_ramimagedev (big-endian shorts) */
 	{
 		unsigned char *bp = (unsigned char *)(base + bpoff);
-		unsigned int dev = DEV_FM0 + rootfm;
+		unsigned int dev = rootdev;
 		bp[0] = bp[2] = dev >> 8;
 		bp[1] = bp[3] = dev & 0xFF;
 	}
-	printf("qlboot: image %s, base=%lx top=%lx, root=fm%d, starting Minix\n", name, base, top, rootfm);
+	printf("qlboot: image %s, base=%lx top=%lx, root=%x, starting Minix\n", name, base, top, rootdev);
 
 	{
 		register void *a0 __asm__("a0") = (void *)base;

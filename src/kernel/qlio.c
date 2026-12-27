@@ -35,6 +35,10 @@
 
 #define NR_FM		  16	/* /dev/fm0..fm15: block devices mapped to QDOS files */
 #define FM_NAMELEN	  40
+#define MAJ_FD		   2	/* major of /dev/fdN: whole floppy flp(N+1)_ by sectors (*D2D) */
+#define MAJ_SD		   3	/* major of /dev/sdN: QubIDE partition win(N+1)_ by sectors (*W) */
+#define NR_FD		   4
+#define NR_SD		   8
 #define MAJ_FM		   7	/* major of /dev/fmX (see fs/table.c) */
 #define MAJ_CTL		   8	/* major of the control device /dev/qlctl */
 #define MAJ_RTC		   9	/* major of /dev/rtc: the QL clock as decimal Unix seconds */
@@ -69,8 +73,25 @@ PRIVATE struct rs_struct {
   int rs_reconf;		/* parameters changed: reopen */
 } rs_struct[NR_RS_LINES];
 
+/* Geometry of the direct sector devices.  cyl == 0: not known yet; for sdN it is
+ * then read from the header of the QubIDE partition at the first access.
+ * Set from /dev/qlctl ("fdN C H S BASE", "fdN rw|ro").  Position sent to
+ * IO.POSAB: cyl<<16 | head<<8 | sector (a byte position with QubATA, sd_mode).
+ * base: on fdN the number of the first sector of a track; on sdN the sectors of
+ * the partition before the device: its header and the QDOS map.  QubATA does
+ * not link a partition whose map is damaged, so Minix stays out of it. */
+struct geom { int cyl, heads, spt, base, rw; };
+PRIVATE struct geom fdg[NR_FD] = {
+  {80, 2, 9, 1, 0}, {80, 2, 9, 1, 0}, {80, 2, 9, 1, 0}, {80, 2, 9, 1, 0} };
+PRIVATE struct geom sdg[NR_SD] = {
+  {0, 16, 17, 0, 0}, {0, 16, 17, 0, 0}, {0, 16, 17, 0, 0}, {0, 16, 17, 0, 0},
+  {0, 16, 17, 0, 0}, {0, 16, 17, 0, 0}, {0, 16, 17, 0, 0}, {0, 16, 17, 0, 0} };
+
 PRIVATE message mess;
 PRIVATE long dchan[NR_FM];	/* open QDOS file per /dev/fmX, 0 = closed */
+#define FLUSH_TICKS	  50	/* written data stays in QDOS this long at most */
+PRIVATE int fmdirty[NR_FM];	/* written since the last FS.FLUSH */
+PRIVATE int flush_in;		/* ticks until fm_flush, 0 = nothing to do */
 PRIVATE long kchan;			/* keyboard channel */
 PRIVATE char iobuf[1024] __attribute__((aligned(4)));
 PRIVATE int ioready;			/* QDOS channels have been opened */
@@ -81,8 +102,12 @@ FORWARD void serial_out();
 FORWARD void start_rs232();
 FORWARD void kbd_poll();
 FORWARD void rs_poll();
+FORWARD void fm_flush();
 FORWARD void qdos_init();
 FORWARD int do_rdwt();
+FORWARD int do_sect();
+FORWARD int do_geom();
+FORWARD int qerrno();
 FORWARD int do_ctl();
 FORWARD int do_rtc();
 FORWARD int do_qdos();
@@ -127,6 +152,7 @@ PUBLIC void floppy_task()
 	if (caller == HARDWARE) {
 		kbd_poll();
 		rs_poll();
+		if (flush_in > 0 && --flush_in == 0) fm_flush();
 		continue;
 	}
 	procno = mess.PROC_NR;
@@ -216,9 +242,12 @@ PRIVATE void qdos_init()
  *           QDOS file is open)
  *   write:  "fmN NAME" maps /dev/fmN to the QDOS file NAME (the file is opened
  *           now, so a bad name fails here); "fmN" removes the mapping.
+ *           "fdN C H S BASE", "fdN rw",
+ *           "fdN ro": geometry and write permission of the sector devices fdN and sdN.
  * The root device cannot be changed.  The kernel does not know what is mounted:
  * the fmap utility checks /etc/mtab before writing. */
-PRIVATE char ctlbuf[NR_FM * (FM_NAMELEN + 12)];
+PRIVATE char ctlbuf[NR_FM * (FM_NAMELEN + 12) + (NR_FD + NR_SD) * 40];
+FORWARD char *putnum();
 
 PRIVATE int text_read(mp, buf, len, user)
 register message *mp;
@@ -252,6 +281,21 @@ PRIVATE int ctl_list()
 	if (dchan[i]) for (q = " open"; *q; q++) ctlbuf[n++] = *q;
 	ctlbuf[n++] = '\n';
   }
+  for (i = 0; i < NR_FD + NR_SD; i++) {
+	struct geom *g = i < NR_FD ? &fdg[i] : &sdg[i - NR_FD];
+	int k, v[4];
+	if (g->cyl == 0) continue;		/* not configured */
+	ctlbuf[n++] = i < NR_FD ? 'f' : 's'; ctlbuf[n++] = 'd';
+	ctlbuf[n++] = '0' + (i < NR_FD ? i : i - NR_FD);
+	v[0] = g->cyl; v[1] = g->heads; v[2] = g->spt; v[3] = g->base;
+	for (k = 0; k < 4; k++) {
+		ctlbuf[n++] = ' ';
+		n = (int) (putnum(&ctlbuf[n], (long) v[k]) - ctlbuf);
+	}
+	ctlbuf[n++] = ' ';
+	ctlbuf[n++] = 'r'; ctlbuf[n++] = g->rw ? 'w' : 'o';
+	ctlbuf[n++] = '\n';
+  }
   return(n);
 }
 
@@ -282,6 +326,10 @@ register message *mp;
   while (len > 0 && (cmd[len - 1] == '\n' || cmd[len - 1] == ' ' || cmd[len - 1] == '\r'))
 	cmd[--len] = 0;
   p = cmd;
+  if ((p[0] == 'f' || p[0] == 's') && p[1] == 'd') {
+	if (do_geom(p) != 0) return(EINVAL);
+	return(mp->COUNT);
+  }
   if (p[0] != 'f' || p[1] != 'm' || p[2] < '0' || p[2] > '9') return(EINVAL);
   dev = p[2] - '0';
   p += 3;
@@ -302,6 +350,170 @@ register message *mp;
   dchan[dev] = ch;
   qcat(ql_fm[dev], "", p);
   return(mp->COUNT);
+}
+
+/* "fdN C H S BASE", "sdN C H S BASE", "fdN rw", "fdN ro": 0 if done. */
+PRIVATE int do_geom(p)
+char *p;
+{
+  struct geom *g;
+  int unit, v[4], k, unitch = p[0];
+
+  unit = p[2] - '0';
+  if (unit < 0 || unit > 9) return(-1);
+  if (p[0] == 'f') { if (unit >= NR_FD) return(-1); g = &fdg[unit]; }
+  else { if (unit >= NR_SD) return(-1); g = &sdg[unit]; }
+  p += 3;
+  while (*p == ' ') p++;
+  if (strcmp_(p, "rw") == 0) { g->rw = 1; return(0); }
+  if (strcmp_(p, "ro") == 0) { g->rw = 0; return(0); }
+  for (k = 0; k < 4; k++) {
+	if (*p < '0' || *p > '9') return(-1);
+	v[k] = 0;
+	while (*p >= '0' && *p <= '9') v[k] = v[k] * 10 + *p++ - '0';
+	while (*p == ' ') p++;
+  }
+  if (*p != 0 || v[0] < 0 || (v[0] == 0 && unitch == 'f')) return(-1);
+  if (v[1] < 1 || v[1] > 255 || v[2] < 1 || v[2] > 255 || v[3] < 0 ||
+      (unitch == 'f' && v[3] > 1)) return(-1);
+  g->cyl = v[0]; g->heads = v[1]; g->spt = v[2]; g->base = v[3];
+  g->rw = 0;			/* a new geometry starts read-only */
+  return(0);
+}
+
+/*===========================================================================*
+ *				do_sect					     *
+ *===========================================================================*/
+PRIVATE int sd_mode(ch)
+long ch;
+{
+/* How does the driver of winN_*W number the sectors?  The ROM of the QubIDE
+ * takes cylinder<<16 | head<<8 | sector and keeps any value as it is.  QubATA
+ * takes a byte position, and rounds it down to a sector: 1 becomes 0.
+ * Returns 1 if they are bytes, 0 if cylinder/head/sector, or EIO: a wrong
+ * guess would write on the wrong sector. */
+  long now = -1;
+
+  if (qd_posabr(ch, 1L, &now) != 0) return(EIO);
+  if (now == 1) return(0);
+  if (now == 0) return(1);
+  return(EIO);
+}
+
+PRIVATE int sd_probe(ch, g)
+long ch;
+struct geom *g;
+{
+/* Geometry of a QubIDE partition from its first sector: "QLW1", sectors per
+ * track (word at $1A), tracks (word at $1E), sectors per block (word at $20),
+ * blocks of the map (word at $22), heads (byte at $2A). */
+  int got = 0;
+  unsigned char *b = (unsigned char *) iobuf;
+
+  if (qd_posab(ch, 0L) != 0 || qd_fstrg(ch, iobuf, SECTOR, -1, &got) != 0 ||
+      got != SECTOR) return(EIO);
+  if (b[0] != 'Q' || b[1] != 'L' || b[2] != 'W' || b[3] != '1') return(ENXIO);
+  if (b[0x1A] != 0 || b[0x1B] == 0 || b[0x2A] == 0 || (b[0x1E] & 0x80) != 0)
+	return(ENXIO);
+  if (b[0x20] != 0 || b[0x21] == 0 || b[0x21] > 64 ||
+      b[0x22] > 1 || (b[0x22] | b[0x23]) == 0) return(ENXIO);
+  g->spt = b[0x1B];
+  g->heads = b[0x2A];
+  g->base = ((b[0x22] << 8) | b[0x23]) * b[0x21];	/* <= 511 * 64 */
+  g->cyl = (b[0x1E] << 8) | b[0x1F];
+  return(g->cyl == 0 ? ENXIO : OK);
+}
+
+/* /dev/fdN, /dev/sdN: whole QDOS unit by 512-byte sectors.  The QDOS unit
+ * is opened for each request (and closed after it) so it is free for QDOS
+ * files in between; it fails with EBUSY while QDOS files are open on it. */
+PRIVATE int do_sect(mp, major)
+register message *mp;
+int major;
+{
+  register struct proc *rp;
+  struct geom *g;
+  int unit, i, nsec, got, head, sec, r, bytes, first;
+  long lba, cyl, err, ch, total, size, pos;
+  phys_bytes user;
+  char name[24], *q;
+
+  unit = mp->DEVICE & 0xFF;
+  if (major == MAJ_FD) { if (unit >= NR_FD) return(ENXIO); g = &fdg[unit]; }
+  else { if (unit >= NR_SD) return(ENXIO); g = &sdg[unit]; }
+  if (mp->COUNT == 0) return(0);
+  if (mp->COUNT < 0 || (mp->POSITION % SECTOR) != 0 || (mp->COUNT % SECTOR) != 0)
+	return(EINVAL);
+  if (boot_parameters.bp_rootdev == mp->DEVICE) g->rw = 1;	/* root=fdN, root=sdN */
+  if (mp->m_type == DISK_WRITE && !g->rw) return(EROFS);
+  rp = proc_addr(mp->PROC_NR);
+  user = umap(rp, D, (vir_bytes) mp->ADDRESS, (vir_bytes) mp->COUNT);
+  if (user == 0) return(EINVAL);
+
+  q = name;
+  if (major == MAJ_FD) { *q++ = 'f'; *q++ = 'l'; *q++ = 'p'; }
+  else { *q++ = 'w'; *q++ = 'i'; *q++ = 'n'; }
+  *q++ = '1' + unit; *q++ = '_'; *q++ = '*';
+  if (major == MAJ_FD) { *q++ = 'D'; *q++ = '2'; *q++ = 'D'; }
+  else *q++ = 'W';
+  *q = 0;
+  err = qd_open(name, 0, &ch);
+  if (err == -7) {
+	/* a Trump Card started with a disk in drive 1, or a QubIDE with a
+	 * partition to boot from, call their drives mdvN_ (until FLP_USE flp
+	 * or WIN_USE win) */
+	name[0] = 'm'; name[1] = 'd'; name[2] = 'v';
+	err = qd_open(name, 0, &ch);
+  }
+  if (err != 0) return(qerrno(err));
+
+  bytes = 0;
+  if (major == MAJ_SD && (bytes = sd_mode(ch)) < 0) {
+	qd_close(ch);
+	return(bytes);
+  }
+  if (g->cyl == 0 && (r = sd_probe(ch, g)) != OK) {
+	qd_close(ch);
+	return(r);
+  }
+  size = (long) g->cyl * g->heads * g->spt;	/* sectors */
+  first = major == MAJ_FD ? g->base : 0;	/* number of sector 0 */
+  nsec = mp->COUNT / SECTOR;
+  lba = mp->POSITION / SECTOR;
+  if (major == MAJ_SD) lba += g->base;		/* skip the QDOS map */
+  rp->p_physio = 1;
+  total = 0;
+  err = 0;
+  for (i = 0; i < nsec; i++, lba++) {
+	if (lba >= size) break;		/* end of the device: short count */
+	sec = (int) (lba % g->spt) + first;
+	head = (int) ((lba / g->spt) % g->heads);
+	cyl = lba / ((long) g->spt * g->heads);
+	pos = bytes ? lba * SECTOR : (cyl << 16) | ((long) head << 8) | sec;
+	if (qd_posab(ch, pos) != 0) { err = EIO; break; }
+	if (mp->m_type == DISK_READ) {
+		got = 0;
+		if (qd_fstrg(ch, iobuf, SECTOR, -1, &got) != 0 || got != SECTOR) { err = EIO; break; }
+		phys_copy((phys_bytes) iobuf, user + total, (phys_bytes) SECTOR);
+	} else {
+		phys_copy(user + total, (phys_bytes) iobuf, (phys_bytes) SECTOR);
+		got = 0;
+		if (major == MAJ_SD && lba == 0) {
+			/* Only with base 0 set by hand.  Never touch the
+			 * partition header: without it the QubIDE cannot
+			 * link the partition after a reset.  Minix does not
+			 * use the sector (boot block). */
+			total += SECTOR;
+			continue;
+		}
+		if (qd_sstrg(ch, iobuf, SECTOR, -1, &got) != 0 || got != SECTOR) { err = EIO; break; }
+	}
+	total += SECTOR;
+  }
+  rp->p_physio = 0;
+  qd_close(ch);
+  if (err && total == 0) return(err);
+  return((int) total);
 }
 
 /*===========================================================================*
@@ -764,6 +976,8 @@ register message *mp;
   if (((mp->DEVICE >> 8) & 0xFF) == MAJ_QDOS) return(do_qdos(mp));
   if (((mp->DEVICE >> 8) & 0xFF) == MAJ_VDU) return(do_vdu(mp));
   if (((mp->DEVICE >> 8) & 0xFF) == MAJ_MOUSE) return(do_mouse(mp));
+  if (((mp->DEVICE >> 8) & 0xFF) == MAJ_FD) return(do_sect(mp, MAJ_FD));
+  if (((mp->DEVICE >> 8) & 0xFF) == MAJ_SD) return(do_sect(mp, MAJ_SD));
   if (((mp->DEVICE >> 8) & 0xFF) != MAJ_FM) return(ENXIO);
   drive = mp->DEVICE & 0xFF;
 #ifdef QLIO_NODISK
@@ -804,6 +1018,8 @@ register message *mp;
 			err = EIO;
 			break;
 		}
+		fmdirty[drive] = 1;
+		if (flush_in == 0) flush_in = FLUSH_TICKS;
 	}
 	pos += chunk;
 	total += chunk;
@@ -811,6 +1027,24 @@ register message *mp;
   rp->p_physio = 0;
   if (err) return(err);
   return((int) total);
+}
+
+/* The QDOS drivers keep what is written in slave blocks and may not write it to
+ * the disk until the file is flushed or closed; the fm files are never closed. */
+PRIVATE void fm_flush()
+{
+  int i;
+  long e;
+
+  flush_in = 0;
+  for (i = 0; i < NR_FM; i++) {
+	if (!fmdirty[i]) continue;
+	fmdirty[i] = 0;
+	if (dchan[i] == 0) continue;
+	e = qd_flush(dchan[i]);
+	if (e != 0 && e != -15L && e != -19L)	/* not known by the driver */
+		printf("fm%d: write error, QDOS %d\n", i, (int) e);
+  }
 }
 
 /*===========================================================================*

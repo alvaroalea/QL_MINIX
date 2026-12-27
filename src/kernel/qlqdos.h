@@ -14,12 +14,14 @@ struct qregs {			/* register block for the QDOS call */
 
 long qd_open();		/* (char *name, int mode, long *chan) -> err */
 long qd_close();	/* (long chan) -> err */
+long qd_flush();	/* (long chan) -> err */
 long qd_fbyte();	/* (long chan, int timeout, int *byte) -> err */
 long qd_sbyte();	/* (long chan, int byte, int timeout) -> err */
 long qd_fstrg();	/* (long chan, char *buf, int n, int timeout, int *got) */
 long qd_sstrg();	/* (long chan, char *buf, int n, int timeout, int *sent) */
 long qd_baud();	/* (int rate) */
 long qd_posab();	/* (long chan, long pos) -> err */
+long qd_posabr();	/* (long chan, long pos, long *now) -> err */
 long qd_cure();	/* (long chan) enable the cursor (keyboard focus) */
 int qd_keyrow();	/* (int row) -> 8 key bits (IPC KEYROW) */
 long qd_rjob();	/* (long job) remove a job */

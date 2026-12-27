@@ -57,6 +57,14 @@ long *chan;
   return err;
 }
 
+/* FS.FLUSH: write the slave blocks of a file to the disk */
+long qd_flush(chan)
+long chan;
+{
+  struct qregs r;
+  return call(3, 0x41, 0L, 0L, -1L, chan, 0L, &r);
+}
+
 long qd_close(chan)
 long chan;
 {
@@ -113,6 +121,17 @@ long chan, pos;
 {
   struct qregs r;
   return call(3, 0x42, pos, 0L, -1L, chan, 0L, &r);		/* FS.POSAB */
+}
+
+long qd_posabr(chan, pos, now)
+long chan, pos, *now;
+{
+/* The same, and tell the position that the driver has set. */
+  struct qregs r;
+  long err = call(3, 0x42, pos, 0L, -1L, chan, 0L, &r);
+
+  *now = r.d[1];
+  return err;
 }
 
 long qd_baud(rate)

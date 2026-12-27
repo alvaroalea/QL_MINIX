@@ -107,7 +107,7 @@ EXEC flp1_qlboot;"root=fm1 fm0=win1_a fm1=win1_b [imagen]"
 
 | Opción | Significado |
 |---|---|
-| `root=fmN` | `/dev/fmN` es el sistema de ficheros raíz (por defecto `fm0`) |
+| `root=fmN` | `/dev/fmN` es el sistema de ficheros raíz (por defecto `fm0`); también `fdN` y `sdN` |
 | `fmN=NOMBRE` | asocia `/dev/fmN` al fichero QDOS `NOMBRE` (N = 0..15) |
 | `NOMBRE` | cualquier cosa sin `=` es el nombre de la imagen de Minix a cargar |
 
@@ -124,19 +124,50 @@ Cuando arranca el kernel, `/etc/rc` escribe `/etc/mtab` y monta `/dev/fm1` en
 | Dispositivo | Tipo | Major | Estado | Descripción |
 |---|---|---|---|---|
 | `/dev/fm0`..`fm15` | bloque | 7 | funciona | un fichero QDOS usado como sistema de ficheros Minix V1 (loopback). Funciona en emuladores y en hardware real. Lo atiende el hueco de la tarea FLOPPY (`src/kernel/qlio.c`). |
-| `/dev/qlctl` | carácter | 8 | funciona | control en texto de las asociaciones fm: leer las lista, escribir `fmN NOMBRE` asocia y `fmN` desasocia. Lo usa `fmap`. |
+| `/dev/qlctl` | carácter | 8 | funciona | control en texto de las asociaciones fm: leer las lista, escribir `fmN NOMBRE` asocia y `fmN` desasocia (`fmap`); también tiene la geometría y el permiso de escritura de `fd` y `sd` (`dskgeom`). |
 | `/dev/rtc` | carácter | 9 | funciona | el reloj del QL (QDOS `MT.RCLCK`/`MT.SCLCK`): leer da la hora como segundos Unix en decimal, escribir la fija. Lo usa `qlrtc`. |
 | `/dev/qdos` | carácter | 10 | funciona | ficheros QDOS mediante llamadas QDOS (un canal a la vez, se cierra al cerrar el descriptor): escribe `r NOMBRE`, `w NOMBRE` o `d NOMBRE` para abrir y luego lee/escribe los datos (un directorio se lee como cabeceras QDOS de 64 bytes sin procesar). Lo usa `qdos`. |
 | `/dev/vdu` | carácter | 11 | funciona | la pantalla para programas gráficos (MGR): leer da `row= col= base= stride= width= height= planes= mode= gfx=` (decimal; la pantalla del QL es RAM normal en `base`, 512x256, 2 planos de bits entrelazados por bytes); escribir `graphics` apaga la consola de texto y borra la pantalla, `text` la devuelve. La consola se restaura sola al cerrarse el último descriptor (también si el proceso muere) y en un pánico del kernel. Prueba: `vdutest [die]`. |
 | `/dev/mouse`, `/dev/qimsi`, `/dev/thor` | carácter | 12 (menores 0, 1, 2) | funciona | los ratones del QL: QIMI (necesita `MOUSE = QIMI` en sQLux o un QIMI real, y sin Pointer Environment), QIMSI (PS/2, puerto de ROM, se lee por sondeo al leer o sondear el dispositivo) y Thor (PIA MC6821). Solo uno puede estar abierto a la vez (`EBUSY`). En QIMI y Thor el primer acceso engancha un servidor de interrupción externa (MT.LXINT), el último cierre lo quita. Las lecturas devuelven paquetes de 3 bytes estilo Mouse Systems: `0x80 \| 4 si izquierdo suelto \| 1 si derecho suelto \| 2`, dx, dy (bytes con signo, dy > 0 = arriba), con los pasos sumados hasta 127 por paquete. Una lectura sin novedades falla con `EAGAIN` (sondeo; el QIMI no genera interrupción para los botones, así que se muestrean en cada lectura). Escribe `reset` para vaciar la cola. Prueba: `mousetest [segundos [dispositivo]]`. |
 | `/dev/ttypN`, `/dev/ptypN` (N = 0..7) | carácter | 4 (minors 3..10) y 13 (minors 32..39) | funciona | pseudo terminales (`NR_PTYS` en `tty.h`). El esclavo es una línea tty normal (cocinado/raw/cbreak, eco, señales DEL/`^\`, `stty`); un emulador de terminal tiene el maestro. Las lecturas del maestro bloquean, o fallan con `EAGAIN` con `O_NONBLOCK`; una lectura devuelve 0 (EOF) cuando se cierra el último descriptor del esclavo; cerrar el maestro envía SIGHUP al grupo del esclavo; un maestro solo se puede abrir una vez (la segunda apertura falla con `EBUSY`). Un proceso pasa a ser el proceso de control de un esclavo con la nueva llamada `setsid()` (llamada 62) seguida de `open()`. `ioctl(fd, FIONREAD, &n)` (nuevo, ttys, ptys y `/dev/mouse`) da los bytes que se pueden leer de golpe. `ql/mgr/compat/select.c` construye `select()` sobre ella. Prueba: `ptytest [vi]`. |
-| `/dev/fd0`..`fd3` | bloque | 2 | previsto | disquete completo `flp1_`..`flp4_` (`*D2D`), preajuste de 720K: 80 cilindros, 2 caras, 9 sectores; solo lectura hasta fijar la geometría |
-| `/dev/sd0`..`sd7` | bloque | 3 | previsto | particiones de QubIDE/disco duro `win1_`..`win8_` (`*W`) con una utilidad de geometría |
+| `/dev/fd0`..`fd3` | bloque | 2 | funciona | el disquete completo de `flp1_`..`flp4_` por sectores (`*D2D` de QDOS), 720K: 80 cilindros, 2 caras, 9 sectores; solo lectura hasta `dskgeom fdN -w`. Probado con la ROM de la Trump Card en sQLux. |
+| `/dev/sd0`..`sd7` | bloque | 3 | funciona | la partición QubIDE enlazada como `win1_`..`win8_` por sectores (`*W`); la geometría se lee de la cabecera de la partición en el primer acceso; solo lectura hasta `dskgeom sdN -w`. Funciona con la ROM del QubIDE y con QubATA; probado con QubIDE 1.56 y QubATA 3.11 sobre un disco IDE emulado. |
 
-Los dispositivos `fd`/`sd` previstos acceden directamente a sectores (posición
-IO.POSAB `cil<<16|cabeza<<8|sector`) y necesitan que esa unidad no tenga
-ficheros QDOS abiertos. Están pensados para hardware real; sQLux no emula
-`*D`/`*W`.
+`fd` y `sd` abren la unidad QDOS en cada petición (posición del sector
+`cil<<16|cabeza<<8|sector`, IO.POSAB; posición en bytes con QubATA, el kernel averigua
+cuál de las dos), así que la unidad no puede tener ficheros
+QDOS abiertos (si no, `EBUSY`), pero queda libre para QDOS entre medias. Una Trump
+Card arrancada con un disco en la unidad 1, o un QubIDE con partición de arranque, se
+hacen llamar `mdv`: también se prueba ese nombre. Necesitan el hardware de
+disquete/IDE (o su emulación): los discos que sQLux asocia a ficheros del host no
+tienen `*D`/`*W`. Nada de esto se ha probado aún en un QL real.
+
+### dskgeom
+
+```
+dskgeom                      lista los dispositivos fd y sd que tienen geometría
+dskgeom sd0                  lee el dispositivo y la muestra (averigua la del QubIDE)
+dskgeom fd0 40 2 9 [1]       fija cilindros, caras, sectores [primer sector]
+dskgeom fd0 -w  |  -r        permite / prohíbe escribir
+```
+Ejemplo, un sistema de ficheros Minix en un disquete: `dskgeom fd0 -w`,
+`mkfs /dev/fd0 720`, `mount /dev/fd0 /mnt`. En una partición, `mkfs /dev/sd0 BLOQUES`
+con el número de bloques que muestra `dskgeom sd0` en la última columna (como mucho 65535).
+
+**`mkfs` sobre `/dev/sdN` destruye los ficheros QDOS de esa partición**: dedica una
+partición solo a Minix y no escribas después ficheros QDOS en ella. `/dev/sdN` empieza
+tras la cabecera y el mapa QDOS de la partición (su primer sector es la columna `first`),
+así que siguen siendo válidos y se puede enlazar tras un reset; para QDOS su directorio es
+basura. Con particiones grandes el driver necesita bastante memoria de QDOS para sus mapas
+(unos 4 bytes por bloque), que se gasta antes de arrancar Minix y que este no puede usar. Con
+bloques más grandes (`WIN_FORMAT` en QubATA) el mapa ocupa menos.
+
+Para tener Minix dentro de ficheros QDOS usa `/dev/fmN`, en una partición que no hayas
+dedicado a `/dev/sdN`: `EXEC flp1_qlboot;"fm0=win1_minix_root fm1=win1_minix_usr"`. Pueden
+compartir disco (`win1_` con ficheros y `win2_` como `/dev/sd1`). Lo escrito en `fmN` llega
+al disco más o menos un segundo después: espera un momento tras `sync` antes de apagar.
+
+`root=fdN` o `root=sdN` en las opciones de `qlboot` usa uno de ellos como raíz (con escritura).
 
 Notas:
 - `/dev/ram` existe, pero de momento su tamaño es 0.

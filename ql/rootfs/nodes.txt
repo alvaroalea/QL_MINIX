@@ -47,3 +47,15 @@ dev/ptyp4 c 13 36 0666
 dev/ptyp5 c 13 37 0666
 dev/ptyp6 c 13 38 0666
 dev/ptyp7 c 13 39 0666
+dev/fd0   b 2 0 0600
+dev/fd1   b 2 1 0600
+dev/fd2   b 2 2 0600
+dev/fd3   b 2 3 0600
+dev/sd0   b 3 0 0600
+dev/sd1   b 3 1 0600
+dev/sd2   b 3 2 0600
+dev/sd3   b 3 3 0600
+dev/sd4   b 3 4 0600
+dev/sd5   b 3 5 0600
+dev/sd6   b 3 6 0600
+dev/sd7   b 3 7 0600

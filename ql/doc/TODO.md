@@ -66,50 +66,31 @@ when there is one:
 still come from ST-Minix (`st*.c` names, `stclock/`, `stterm/`, `atari/`); see the
 `MACHINE == ATARI` / `MACHINE == QL` conditionals in `src/include/minix/config.h`.
 
-## Step 5: direct sector access (next)
+## Step 5: direct sector access (done 2026-12-23, emulators only)
 
-### /dev/fd0..fd3 (major 2), drives `flp1_`..`flp4_`
-- Open `flp1_*D2D` (512 bytes, double density; `H` high density, `E` extended).
-- `IO.POSAB` position = `track<<16 | side<<8 | sector`. **On floppies the sector
-  number starts at 1** (IDs 1..9, Trump Card source `tc_disk_access.s`); side
-  0/1; tracks 0..79. To be checked on the Gold Card (`gc_flp.s`) and on real
-  disks.
-- Transfers: one sector per call, `D2` exactly equal to the sector size.
-- Preconfigured geometry 80/2/9 (720 KB). A 1 KB block = 2 sectors and can cross
-  a track boundary (9 sectors per track): convert sector by sector.
-- The drive **cannot have QDOS files open** (`err.fdiu` otherwise). This clashes
-  with `fmX` mapped to files on the same `flpN_` (including a root on `flp1_`).
-  Detect it and return a clear error.
-- Start **read-only** until explicitly configured.
+`/dev/fd0..3` (major 2) and `/dev/sd0..7` (major 3), `do_sect` in `src/kernel/qlio.c`,
+both served by the FLOPPY task; utility `dskgeom`; see README.md. Facts checked with the
+real ROMs (Trump Card 2.19 and QubIDE 1.56, both emulated at hardware level):
+- `flpN_*D2D`: first sector number 1. `winN_*W`: first sector number 0, relative to the
+  partition; header `QLW1`, sectors per track at `$1A` (word), tracks at `$1E` (word),
+  heads at `$2A` (byte), sectors per block at `$20`, blocks of the map at `$22` (words).
+- QubATA 3.11 takes a byte position in `*W` instead of cylinder/head/sector, and does not
+  link a partition whose map is damaged: `/dev/sdN` starts after the map.
+- Both cards call themselves `mdv` when they can boot; the kernel tries that name too.
+- Test emulator: sQLux `mcp-bridge` (`TRUMPROM`; `QUBIDEROM` and
+  `DEVICE = IDEn,file,qubide`).
+- `fmN` files on a real disk driver need free QDOS memory (slave blocks: `qlboot` leaves
+  64K) and FS.FLUSH (`$41`; `fm_flush` in `qlio.c`, 1 s after a write).
 
-### /dev/sd0..sd7 (major 3), `win1_`..`win8_`
-- QubIDE: `win1_*W` opens a **partition**, not the whole disk (the whole disk is
-  only reachable through the alien mode `*Wtthsd`). Sector 0..16 (the driver adds
-  1), up to 16 heads, 17 sectors per track, cylinders relative to the partition.
-- Check whether DV3 hard disks (Q40, Q68, CF) use `*D2D` instead of `*W`.
-- Major 3 is currently a `fake_task` (`winchester_task` in `qlmain.c`): it has to
-  be routed to the `FLOPPY` task (as was done for majors 7 and 8), otherwise it
-  hangs.
-- QubIDE `$dd` flag: devices with swapped bytes (alien); decide whether to
-  support it.
-- Start read-only (a wrong geometry can destroy QDOS partitions).
-
-### Geometry utility
-- Set cylinders/heads/sectors and sector base for `fdX` and `sdX` through
-  `/dev/qlctl` (extend the text protocol). Sector base: 1 on floppies, 0 on
-  QubIDE.
-- A way to switch to read-write.
-
-### Testing
-- `TRUMP` branch of `~/src/sQLux` (already built): emulates the Trump Card with
-  the real ROM. Test `fdX` end to end. `devel` also has hardware-level emulation.
-- The current sQLux MCP build does not implement `*D`/`*W`.
-- Optional: implement `*D` in mainline sQLux.
-- Test on a real QL: read a 720 KB floppy first, then write.
+Pending:
+- Test on a real QL (floppy read first, then write), Gold Card/SGC (`*D2D`, `*D2H`: HD disks
+  need another name, not supported) and other hard disks (Q40, Q68, DV3).
+- QubIDE alien mode (`*Wtthsd`, whole disk, swapped bytes): not supported.
+- `mkfs` does not know the size of the device: give the number of blocks by hand.
+- One QDOS open/close per 1 KB block: measure on real hardware.
 
 ## Improvements to what is already done
 
-- `qlboot`: `root=` only accepts `fmN`; add `fdN`/`sdN` with step 5.
 - `qlboot`: error messages go to the QDOS window, not to the Minix screen. The
   message for an invalid option has not been seen; check it.
 - `qlboot`: consider a configuration file as an alternative to arguments.
@@ -201,8 +182,8 @@ in sQLux).  Missing to rebuild everything on the QL:
 
 ## Images and formats
 
-- `minix_720.img`: root of 480 blocks (`FLOPPYBLOCKS` in `rootcmds.sh`) with `FLOPPYCMDS` = `ROOTCMDS`
-  (now with `sed`) + `cal mref whatsnew`; 27 sectors of the disk are left free. It has no `/usr`.
+- `minix_720.img`: root of 454 blocks (`FLOPPYBLOCKS` in `rootcmds.sh`) with `FLOPPYCMDS` = `ROOTCMDS`
+  without `diff od du wc` (no room since the kernel grew); the disk is full. It has no `/usr`.
   The WIN image puts every command not in the root `/bin` into `/usr/bin` (about 150 files), plus
   `/usr/lib/dictionary`, `/usr/man/man1`, `/usr/tmp`, `/usr/adm` (`mkusr.sh`).
 - Image naming: floppy disks raw images are`.img` and they are created with `qltools`; hard disk partitions images are QXL format written as `.win` with `qxltool` 

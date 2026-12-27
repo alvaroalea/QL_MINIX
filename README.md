@@ -104,7 +104,7 @@ EXEC flp1_qlboot;"root=fm1 fm0=win1_a fm1=win1_b [image]"
 
 | Option | Meaning |
 |---|---|
-| `root=fmN` | `/dev/fmN` is the root file system (default `fm0`) |
+| `root=fmN` | `/dev/fmN` is the root file system (default `fm0`); also `fdN` and `sdN` |
 | `fmN=NAME` | map `/dev/fmN` to the QDOS file `NAME` (N = 0..15) |
 | `NAME` | anything without `=` is the name of the Minix image to load |
 
@@ -121,18 +121,50 @@ on `/usr` if it is mapped.
 | Device | Type | Major | Status | Description |
 |---|---|---|---|---|
 | `/dev/fm0`..`fm15` | block | 7 | working | a QDOS file used as a Minix V1 file system (loopback). Works on emulators and real hardware. Served by the FLOPPY task slot (`src/kernel/qlio.c`). |
-| `/dev/qlctl` | char | 8 | working | text control of the fm mappings: reading lists them, writing `fmN NAME` maps and `fmN` unmaps. Used by `fmap`. |
+| `/dev/qlctl` | char | 8 | working | text control of the fm mappings: reading lists them, writing `fmN NAME` maps and `fmN` unmaps (`fmap`); it also has the geometry and write permission of `fd` and `sd` (`dskgeom`). |
 | `/dev/rtc` | char | 9 | working | the QL clock (QDOS `MT.RCLCK`/`MT.SCLCK`): reading gives the time as decimal Unix seconds, writing sets it. Used by `qlrtc`. |
 | `/dev/qdos` | char | 10 | working | QDOS files through QDOS calls (one channel at a time, closed when the descriptor is closed): write `r NAME`, `w NAME` or `d NAME` to open, then read/write the data (a directory reads as raw 64-byte QDOS headers). Used by `qdos`. |
 | `/dev/vdu` | char | 11 | working | the screen for graphics programs (MGR): reading gives `row= col= base= stride= width= height= planes= mode= gfx=` (decimal; the QL screen is plain RAM at `base`, 512x256, 2 bit planes interleaved by bytes); writing `graphics` switches the text console off and clears the screen, `text` brings it back. The console is restored by itself when the last descriptor is closed (also if the process dies) and on a kernel panic. Test: `vdutest [die]`. |
 | `/dev/mouse`, `/dev/qimsi`, `/dev/thor` | char | 12 (minors 0, 1, 2) | working | the QL mice: QIMI (needs `MOUSE = QIMI` in sQLux or a real QIMI, and no Pointer Environment), QIMSI (PS/2, ROM port, read by polling when the device is read or polled) and Thor (MC6821 PIA). Only one can be open at a time (`EBUSY`). For QIMI and Thor the first access links an external interrupt server (MT.LXINT), the last close removes it. Reads return 3-byte Mouse Systems style packets: `0x80 \| 4 if left up \| 1 if right up \| 2`, dx, dy (signed bytes, dy > 0 = up), steps summed up to 127 per packet. A read with nothing new fails with `EAGAIN` (poll; the QIMI raises no interrupt for the buttons, so they are sampled at each read). Write `reset` to empty the queue. Test: `mousetest [seconds [device]]`. |
 | `/dev/ttypN`, `/dev/ptypN` (N = 0..7) | char | 4 (minors 3..10) and 13 (minors 32..39) | working | pseudo terminals (`NR_PTYS` in `tty.h`). The slave is an ordinary tty line (cooked/raw/cbreak, echo, DEL/`^\` signals, `stty`); a terminal emulator holds the master. Master reads block, or fail with `EAGAIN` with `O_NONBLOCK`; a read returns 0 (EOF) once the last descriptor of the slave is closed; closing the master sends SIGHUP to the slave's group; a master can be open only once (a second open fails with `EBUSY`). A process becomes the controlling process of a slave with the new `setsid()` system call (call 62) followed by `open()`. `ioctl(fd, FIONREAD, &n)` (new, ttys, ptys and `/dev/mouse`) gives the bytes that can be read at once. `ql/mgr/compat/select.c` builds `select()` on it. Test: `ptytest [vi]`. |
-| `/dev/fd0`..`fd3` | block | 2 | planned | whole floppy `flp1_`..`flp4_` (`*D2D`), 720K preset: 80 cyl, 2 heads, 9 sectors; read-only until geometry is set |
-| `/dev/sd0`..`sd7` | block | 3 | planned | QubIDE/hard-disk partitions `win1_`..`win8_` (`*W`) with a geometry utility |
+| `/dev/fd0`..`fd3` | block | 2 | working | the whole floppy in `flp1_`..`flp4_` by sectors (QDOS `*D2D`), 720K: 80 cylinders, 2 heads, 9 sectors; read-only until `dskgeom fdN -w`. Tested with the Trump Card ROM in sQLux. |
+| `/dev/sd0`..`sd7` | block | 3 | working | the QubIDE partition linked as `win1_`..`win8_` by sectors (`*W`); the geometry is read from the partition header at the first access; read-only until `dskgeom sdN -w`. Works with the QubIDE ROM and with QubATA; tested with QubIDE 1.56 and QubATA 3.11 on an emulated IDE disk. |
 
-The planned `fd`/`sd` devices access sectors directly (IO.POSAB position
-`cyl<<16|head<<8|sector`) and need that unit to have no open QDOS files. They
-are meant for real hardware; sQLux does not emulate `*D`/`*W`.
+`fd` and `sd` open the QDOS unit for each request (sector position
+`cyl<<16|head<<8|sector`, IO.POSAB; a byte position with QubATA, the kernel finds out
+which one), so the unit must have no open QDOS files
+(`EBUSY` otherwise) but is free for QDOS in between. A Trump Card started with a
+disk in drive 1, or a QubIDE with a bootable partition, call themselves `mdv`: that
+name is tried too. They need the floppy/IDE hardware (or its emulation): the disks
+that sQLux maps to host files have no `*D`/`*W`.
+None of this has been tested on a real QL yet.
+
+### dskgeom
+
+```
+dskgeom                      list the fd and sd devices that have a geometry
+dskgeom sd0                  read the device and show it (finds the QubIDE geometry)
+dskgeom fd0 40 2 9 [1]       set cylinders, heads, sectors [first sector]
+dskgeom fd0 -w  |  -r        allow / forbid writing
+```
+Example, a Minix file system on a floppy: `dskgeom fd0 -w`, `mkfs /dev/fd0 720`,
+`mount /dev/fd0 /mnt`. On a partition use `mkfs /dev/sd0 BLOCKS` with the number of
+blocks that `dskgeom sd0` shows in its last column (at most 65535).
+
+**`mkfs` on `/dev/sdN` destroys the QDOS files of that partition**, so use a
+partition only for Minix, and do not write QDOS files on it later. `/dev/sdN` starts after
+the QDOS header and map of the partition (its first sector is the `first` column), so they
+stay valid and the partition can still be linked after a reset; for QDOS its directory is
+rubbish. With big partitions the driver needs a lot of QDOS memory for their maps (about
+4 bytes per block), taken before Minix starts and not available to it. Bigger blocks (`WIN_FORMAT`
+in QubATA) make the map smaller.
+
+To keep Minix inside QDOS files use `/dev/fmN` instead, on a partition that you have not
+given to `/dev/sdN`: `EXEC flp1_qlboot;"fm0=win1_minix_root fm1=win1_minix_usr"`. Both can
+share a disk (`win1_` with files, `win2_` as `/dev/sd1`). What is written to `fmN` reaches
+the disk about one second later: wait a moment after `sync` before switching off.
+
+`root=fdN` or `root=sdN` in the `qlboot` options uses one of them as root (writable).
 
 Notes:
 - `/dev/ram` exists but its size is 0 for now.

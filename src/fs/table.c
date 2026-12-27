@@ -107,7 +107,11 @@ PUBLIC struct dmap dmap[] = {
     0,         0,           0,          0,           /* 0 = not used  */
     no_call,   rw_dev,      no_call,    MEM,         /* 1 = /dev/mem  */
     no_call,   rw_dev,      no_call,    FLOPPY,      /* 2 = /dev/fd0  */
+#if (MACHINE == QL)
+    no_call,   rw_dev,      no_call,    FLOPPY,      /* 3 = /dev/sd0 (QubIDE partitions, qlio.c) */
+#else
     no_call,   rw_dev,      no_call,    WINCHESTER,  /* 3 = /dev/hd0  */
+#endif
 #if (MACHINE == QL)
     tty_open,  rw_dev,      ql_close,   TTY,         /* 4 = /dev/tty0 (close: the pty slaves need it) */
 #else

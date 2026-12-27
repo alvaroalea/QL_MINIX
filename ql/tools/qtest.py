@@ -8,7 +8,8 @@ Runs headless (SDL dummy video).  Each call starts and stops its own emulator.
 import argparse, base64, json, os, subprocess, sys, time
 
 SQLUX_MCP = os.path.expanduser("~/src/sQLux-mcp/tools/sqlux-mcp.py")
-SQLUX = os.path.expanduser("~/src/sQLux-mcp/build/sqlux")
+# SQLUX=path in the environment: another MCP-enabled build (e.g. one with the Trump Card)
+SQLUX = os.environ.get("SQLUX") or os.path.expanduser("~/src/sQLux-mcp/build/sqlux")
 
 
 class Q:

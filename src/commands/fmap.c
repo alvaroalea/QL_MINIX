@@ -90,7 +90,17 @@ char *argv[];
 
   if (argc == 1) {
 	if ((fd = open(CTL, O_RDONLY)) < 0) die(CTL, strerror(errno));
-	while ((len = read(fd, line, sizeof line)) > 0) write(1, line, len);
+	while ((len = read(fd, line, sizeof line - 1)) > 0) {
+		char *p, *e;
+
+		/* only the fm lines: dskgeom lists fd and sd */
+		line[len] = 0;
+		for (p = line; *p; p = e) {
+			for (e = p; *e && *e != '\n'; e++) ;
+			if (*e) e++;
+			if (p[1] == 'm') write(1, p, (int) (e - p));
+		}
+	}
 	exit(0);
   }
   if (strcmp(argv[1], "-q") == 0 && argc == 3) {

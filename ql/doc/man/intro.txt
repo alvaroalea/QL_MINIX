@@ -7,6 +7,8 @@ MINIX/QL - quick guide
 
   Disks:  /dev/fm0..fm15  block devices mapped to QDOS files
           (fmap N FILE).  fm0 = root, fm1 = /usr.
+          /dev/fd0..3 floppies, /dev/sd0..7 QubIDE partitions
+          (dskgeom).
   Serial: /dev/tty1 = ser1, /dev/tty2 = ser2 (stty speeds).
   Files:  /bin       essential commands (root file system)
           /usr/bin   the rest of the commands
@@ -17,4 +19,4 @@ MINIX/QL - quick guide
   man NAME shows a page; "man" alone lists them (cursor keys,
   Return to choose).  The first run builds the index.
 
-  See also: fmap, tty, serial, make, elvis, mined.
+  See also: fmap, dskgeom, tty, serial, make, elvis, mined.
