@@ -3,7 +3,7 @@
 /*  Usage: users
  *
  *  A simple users(1) command for MINIX. Assumes tty0
- *  to tty9 are the only possible login devices.
+ *  to tty9 and ttyp0 to ttyp9 are the only possible login devices.
  *  See last.c for more robust code for reading wtmp.
  */
 
@@ -29,9 +29,9 @@ main()
   FILE *f;
   long size;			/* Number of wtmp records in the file	 */
   int wtmp_count;		/* How many to read into wtmp_buffer	 */
-  int used = 0;
+  long used = 0;
   int user_count = 0;
-  char users[10][8];
+  char users[20][8];
 
 
   if ((f = fopen(WTMP, "r")) == NULL)	/* No login/logout records kept  */
@@ -61,13 +61,17 @@ main()
 			exit(0);
 		}
 		tty = wtmp_buffer[wtmp_count].ut_line[3] - '0';
+		if (wtmp_buffer[wtmp_count].ut_line[3] == 'p') {
+			tty = wtmp_buffer[wtmp_count].ut_line[4] - '0';
+			if (tty >= 0) tty += 10;	/* pseudo terminal */
+		}
 
-		if (tty < 0 || tty > 9) {
+		if (tty < 0 || tty > 19) {
 			fprintf(stderr, "users: encountered unknown tty in wtmp file\n");
 			exit(1);
 		}
-		if (!(used & (1 << tty))) {
-			used |= 1 << tty;
+		if (!(used & (1L << tty))) {
+			used |= 1L << tty;
 			memcpy(users[user_count], wtmp_buffer[wtmp_count].ut_name, 8);
 
 			if (users[user_count][0] != '\0') ++user_count;

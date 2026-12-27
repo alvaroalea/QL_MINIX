@@ -61,6 +61,8 @@ dev/sd6   b 3 6 0600
 dev/sd7   b 3 7 0600
 # permissions (path p mode uid gid): 100 = user "user" and group "users"
 tmp            p 0777 0 0
+etc/utmp       p 0644 0 0
+usr/adm/wtmp   p 0644 0 0
 home/user      p 0755 100 100
 home/user/.profile p 0644 100 100
 bin/passwd     p 4755 0 0

@@ -15,12 +15,14 @@
 #include <sys/types.h>
 #include <fcntl.h>
 #include <signal.h>
+#include <time.h>
 #include <string.h>
 #include <stdlib.h>
 #include <stdio.h>
 #include <unistd.h>
 #include <sgtty.h>
 #include <errno.h>
+#include <utmp.h>
 
 #define SPAWN_REQ 14
 #define SPAWN_REP 15
@@ -29,11 +31,55 @@
 extern char **environ;
 extern int waitpid();
 
-static void reap(sig) int sig;
+/* The windows run /bin/login, which enters the user in utmp and wtmp, but init does
+ * not know them: record here the logout of process pid, or of every window if pid is 0. */
+static void logout(pid) int pid;
 {
-	while (waitpid(-1, (int *) 0, 1) > 0) ;
-	signal(SIGALRM, reap);
-	alarm(2);
+	struct utmp u;
+	long pos;
+	int fd, fw;
+
+	if ((fd = open(UTMP, O_RDWR)) < 0) return;
+	for (pos = 0; lseek(fd, pos, SEEK_SET) >= 0 &&
+	     read(fd, (char *) &u, sizeof u) == sizeof u; pos += sizeof u) {
+		if (u.ut_type != USER_PROCESS || strncmp(u.ut_line, "ttyp", 4)) continue;
+		if (pid && u.ut_pid != pid) continue;
+		memset(u.ut_user, 0, sizeof u.ut_user);
+		u.ut_pid = 0;
+		u.ut_type = DEAD_PROCESS;
+		u.ut_time = time((time_t *) 0);
+		lseek(fd, pos, SEEK_SET);
+		write(fd, (char *) &u, sizeof u);
+		if ((fw = open(WTMP, O_WRONLY)) >= 0) {
+			lseek(fw, 0L, SEEK_END);
+			write(fw, (char *) &u, sizeof u);
+			close(fw);
+		}
+	}
+	close(fd);
+}
+
+static void wakeup(sig) int sig;
+{
+}
+
+/* Read n bytes of a request.  A signal does not interrupt a process blocked in a pipe
+ * read (do_unpause in fs/pipe.c), so the pipe is read without blocking and the windows
+ * that have ended are collected while there is nothing in it. */
+static int get(fd, buf, n) int fd; char *buf; int n;
+{
+	int got, r, pid;
+
+	for (got = 0; got < n; ) {
+		r = read(fd, buf + got, n - got);
+		if (r == 0) break;
+		if (r > 0) { got += r; continue; }
+		if (errno != EAGAIN && errno != EINTR) return -1;
+		while ((pid = waitpid(-1, (int *) 0, 1)) > 0) logout(pid);
+		signal(SIGALRM, wakeup);
+		alarm(0x8000 | 10);		/* sleep 10 ticks (see mm/signal.c) */
+	}
+	return got;
 }
 
 static void child(tty, prog, argv) char *tty, *prog; char **argv;
@@ -60,33 +106,24 @@ static void spawner(rq, rp) int rq, rp;
 	static char buf[MAXREQ + 2];
 	short len;
 	char *argv[40], *p, *tty, *prog;
-	int n, a;
+	int a;
 	long pid;
 
-	signal(SIGALRM, reap);
-	alarm(2);
+	fcntl(rq, F_SETFL, O_NONBLOCK);
 	for (;;) {
-		n = read(rq, (char *) &len, sizeof len);
-		if (n < 0 && errno == EINTR) continue;
-		if (n != sizeof len) _exit(0);		/* the server has gone */
-		if (len <= 0 || len > MAXREQ) _exit(1);
-		for (n = 0; n < len; ) {
-			a = read(rq, buf + n, len - n);
-			if (a < 0 && errno == EINTR) continue;
-			if (a <= 0) _exit(1);
-			n += a;
-		}
+		if (get(rq, (char *) &len, sizeof len) != sizeof len) break;	/* the server has gone */
+		if (len <= 0 || len > MAXREQ || get(rq, buf, len) != len) break;
 		buf[len] = buf[len + 1] = 0;
 		tty = buf;
 		prog = tty + strlen(tty) + 1;
 		for (a = 0, p = prog; *p && a < 39; p += strlen(p) + 1) argv[a++] = p;
 		argv[a] = (char *) 0;
-		alarm(0);
 		pid = fork();
 		if (pid == 0) child(tty, prog, argv);
-		alarm(2);
 		write(rp, (char *) &pid, sizeof pid);
 	}
+	logout(0);
+	_exit(0);
 }
 
 int main(argc, argv) int argc; char **argv;

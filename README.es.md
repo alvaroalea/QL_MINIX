@@ -212,6 +212,10 @@ newgrp [GRUPO]               sigue con otro grupo (un proceso solo tiene uno)
 Los propietarios y permisos de los ficheros de las imágenes están en
 `ql/rootfs/nodes.txt` y `ql/usrperms.txt` (`ruta p modo uid gid`).
 
+`who` y `users` muestran quién está dentro (también en las ventanas de MGR) y `last` el
+historial, que se guarda en `/usr/adm/wtmp`. Ese fichero solo crece: vacíalo con
+`>/usr/adm/wtmp`.
+
 ## Tamaño de la consola (`cols`)
 
 La consola tiene dos tamaños, que se eligen en tiempo de ejecución:

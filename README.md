@@ -208,6 +208,9 @@ newgrp [GROUP]               go on with another group (a process has only one)
 Owners and modes of the files in the images are in `ql/rootfs/nodes.txt` and
 `ql/usrperms.txt` (`path p mode uid gid`).
 
+`who` and `users` show who is logged in (also in the MGR windows) and `last` the history,
+kept in `/usr/adm/wtmp`. That file only grows: empty it with `>/usr/adm/wtmp`.
+
 ## Console size (`cols`)
 
 The console has two sizes, chosen at run time:

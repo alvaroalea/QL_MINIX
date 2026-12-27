@@ -1,4 +1,5 @@
 /bin/printroot >/etc/mtab
+>/etc/utmp
 if /bin/fmap -q 1
 then
 	/bin/mount /dev/fm1 /usr

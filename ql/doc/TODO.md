@@ -93,8 +93,17 @@ Pending:
 
 `adduser`, `deluser`, `addgroup`, `delgroup`, `groups`, `newgrp`; `user`/`resu` in the
 images. `crypt()` read past the end of its bit array (the last character of the hash
-depended on the stack): fixed. Pending: `root` has no password; `/etc/utmp` and
-`/usr/adm/wtmp` do not exist, so `who`/`users`/`last` show nothing.
+depended on the stack): fixed. Pending: `root` has no password.
+
+Login accounting (2026-12-27): the images have `/etc/utmp` (emptied by `/etc/rc` at boot) and
+`/usr/adm/wtmp`, so `who`, `users` and `last` work (they are in `/usr/bin`, not in the floppy).
+`init` does not write `utmp` if `wtmp` is missing. `login` enters pseudo terminals with their
+real name (`ttypN`), and `mgrstart` records the logout of the MGR windows. `wtmp` only grows:
+empty it by hand with `>/usr/adm/wtmp`.
+
+FS (original Minix 1.5): a signal does not interrupt a process blocked reading or writing a
+pipe (`do_unpause` in `src/fs/pipe.c`); its handler runs when the pipe moves. `mgrstart` reads
+its pipe with `O_NONBLOCK` because of this.
 
 ## Improvements to what is already done
 

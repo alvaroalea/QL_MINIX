@@ -88,7 +88,7 @@ char *user;			/* user name */
   char *blank = "               ";
   register int fd;
   register char *sp;
-  int lineno;
+  int lineno, slot, found;
   extern long time();
 
   /* Strip off the /dev part of the TTY name. */
@@ -102,17 +102,25 @@ char *user;			/* user name */
    * parameters! (like PID, ID etc...). */
   if ((fd = open(UTMP, O_RDONLY)) < 0) return;
   lineno = 0;
+  slot = -1;
+  found = 0;
   while (read(fd, (char *) &oldent, sizeof(struct utmp))
 					== sizeof(struct utmp)) {
-	if (oldent.ut_pid == getpid()) break;
+	if (oldent.ut_pid == getpid()) {
+		found = 1;
+		break;
+	}
+	if (!strncmp(oldent.ut_line, sp, sizeof(oldent.ut_line))) slot = lineno;
 	lineno++;
   }
-  lineno *= sizeof(struct utmp);
-
-  if (lseek(fd, (long) lineno, SEEK_SET) >= 0) {
-	read(fd, (char *) &oldent, sizeof(struct utmp));
-  }
   close(fd);
+  if (!found) {
+	/* Not started by init (a pseudo terminal): use the entry of this line
+	 * again, or add one. */
+	if (slot >= 0) lineno = slot;
+	strncpy(oldent.ut_id, sp, sizeof(oldent.ut_id));
+  }
+  lineno *= sizeof(struct utmp);
 
   /* Clear out the new string fields. */
   strncpy(entry.ut_user, blank, sizeof(entry.ut_user));
@@ -125,7 +133,7 @@ char *user;			/* user name */
   strncpy(entry.ut_line, sp, sizeof(entry.ut_line));
 
   /* Copy old numeric fields. */
-  entry.ut_pid = oldent.ut_pid;
+  entry.ut_pid = getpid();
 
   /* Change new numeric fields. */
   entry.ut_type = USER_PROCESS;	/* we are past login... */
@@ -191,6 +199,15 @@ char *nam;
 }
 
 
+char *line_name()
+{
+/* Name of the terminal device (main has a variable called ttyname). */
+  extern char *ttyname();
+
+  return(ttyname(0));
+}
+
+
 int main(argc, argv)
 int argc;
 char *argv[];
@@ -223,6 +240,9 @@ char *argv[];
   else {
 	strcpy(ttyname, TTY);
 	ttyname[DIGIT] = '0' + ttynr;
+	/* Pseudo terminals (ttypN) are minors 3 and up. */
+	if (ttynr > 2 && (bp = line_name()) != NULL && strlen(bp) < 5 + sizeof(ttyname))
+		strcpy(ttyname, bp + 5);
   }
 
   /* Get login name and passwd. */
