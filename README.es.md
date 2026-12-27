@@ -99,11 +99,17 @@ por ejemplo `mousetest 10 /dev/qimsi`.
 QDOS no carga nada por sí mismo: un fichero `boot` ejecuta
 `EXEC <dev>_qlboot`. `qlboot` es un job QDOS normal que busca `minix_img` en
 el mismo dispositivo, lo carga y reubica en el heap común y salta a él; a
-partir de ahí ese job es Minix. Las opciones van en la cadena del EXEC:
+partir de ahí ese job es Minix. Las opciones van en la variable de SuperBASIC
+`M$`, que se define antes del EXEC:
 
 ```
-EXEC flp1_qlboot;"root=fm1 fm0=win1_a fm1=win1_b [imagen]"
+10 M$="root=fm1 fm0=win1_a fm1=win1_b [imagen]"
+20 EXEC flp1_qlboot
 ```
+
+La variable funciona con cualquier ROM, con o sin Toolkit II. La cadena de
+parámetros del EXEC (`EXEC flp1_qlboot;"..."`) ya no se lee. `M$` admite hasta
+255 caracteres; si no existe o está vacía se usan los valores por defecto.
 
 | Opción | Significado |
 |---|---|
@@ -163,7 +169,7 @@ basura. Con particiones grandes el driver necesita bastante memoria de QDOS para
 bloques más grandes (`WIN_FORMAT` en QubATA) el mapa ocupa menos.
 
 Para tener Minix dentro de ficheros QDOS usa `/dev/fmN`, en una partición que no hayas
-dedicado a `/dev/sdN`: `EXEC flp1_qlboot;"fm0=win1_minix_root fm1=win1_minix_usr"`. Pueden
+dedicado a `/dev/sdN`: `M$="fm0=win1_minix_root fm1=win1_minix_usr"`. Pueden
 compartir disco (`win1_` con ficheros y `win2_` como `/dev/sd1`). Lo escrito en `fmN` llega
 al disco más o menos un segundo después: espera un momento tras `sync` antes de apagar.
 

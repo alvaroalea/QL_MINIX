@@ -12,7 +12,11 @@
 #define FM_NAMELEN	40
 #define DEV_FM0		0x700		/* root device number of /dev/fm0 */
 
-/* Command line (EXEC flp1_qlboot;"root=fm1 fm1=win1_my_root [image]"):
+/* Options: the SuperBASIC string variable M$, set before the EXEC:
+ *	10 M$="root=fm1 fm1=win1_my_root [image]"
+ *	20 EXEC flp1_qlboot
+ * The EXEC parameter string (argc/argv) is ignored: it needs Toolkit II and is not
+ * reliable without it.
  *   root=fmN	which /dev/fmN is the root file system (default fm0)
  *		or fdN / sdN: a whole floppy / QubIDE partition
  *   fmN=NAME	map /dev/fmN to the QDOS file NAME (default: fm0 = <dev>minix_root,
@@ -25,17 +29,77 @@ static char fmname[NR_FM][FM_NAMELEN];
 static int fmset[NR_FM];
 static unsigned int rootdev = DEV_FM0;
 
-static int parse_args(int argc, char **argv)
+extern char *_sys_var;		/* system variables (C runtime, from MT.INF) */
+
+/* Replaces _envsetup of the C runtime, which runs before main and copies the Toolkit II
+ * default directories (string pointers at $AC, $B0 and $B4 of the system variables) without
+ * checking them.  Without TK2 they are 0 and the length comes from address 0 of the ROM: 3 in
+ * the JS ROM, but $4C02 in Minerva, which smashed the stack.  Nothing here needs them. */
+void _envsetup(char *env)
+{
+	(void)env;
+}
+
+#define SV_BASIC	0x10		/* system variables: job 0 */
+#define SV_RAMT		0x20		/* end of the RAM */
+#define JB_END		0x68		/* job header; the BASIC variables follow */
+#define BV_NTBAS	0x18		/* name table: 8 bytes per entry */
+#define BV_NTP		0x1C
+#define BV_NLBAS	0x20		/* name list */
+#define BV_VVBAS	0x28		/* values */
+
+/* The BASIC tables may have odd addresses: read them by bytes */
+static unsigned long be32(const unsigned char *p)
+{
+	return ((unsigned long)p[0] << 24) | ((unsigned long)p[1] << 16) | (p[2] << 8) | p[3];
+}
+
+#define IN_RAM(p)	((p) > sv && (p) < ramt)
+
+/* Copy M$ to cmd[]; m_len = its length, -1 if there is no such variable.  Called in
+ * supervisor mode, so BASIC can not move its tables meanwhile. */
+static int m_len;
+
+static void read_m(void)
+{
+	const unsigned char *sv = (const unsigned char *)_sys_var;
+	const unsigned char *ramt = (const unsigned char *)be32(sv + SV_RAMT);
+	const unsigned char *bv, *nt, *ntp, *nl, *vv, *p;
+	unsigned long off;
+	int i;
+
+	m_len = -1;
+	bv = (const unsigned char *)be32(sv + SV_BASIC) + JB_END;
+	if (!IN_RAM(bv)) return;
+	nt = bv + be32(bv + BV_NTBAS);
+	ntp = bv + be32(bv + BV_NTP);
+	nl = bv + be32(bv + BV_NLBAS);
+	vv = bv + be32(bv + BV_VVBAS);
+	if (!IN_RAM(nt) || !IN_RAM(ntp) || !IN_RAM(nl) || !IN_RAM(vv)) return;
+	for (; nt + 8 <= ntp; nt += 8) {
+		if (nt[0] != 2 || nt[1] != 1) continue;		/* not a string variable */
+		p = nl + ((nt[2] << 8) | nt[3]);
+		if (!IN_RAM(p) || p[0] != 2 || (p[1] | 0x20) != 'm' || p[2] != '$') continue;
+		off = be32(nt + 4);
+		if (off & 0x80000000UL) return;			/* no value yet */
+		p = vv + off;
+		if (!IN_RAM(p)) return;
+		m_len = (p[0] << 8) | p[1];
+		for (i = 0; i < m_len && i < (int)sizeof cmd - 1; i++) cmd[i] = p[2 + i];
+		cmd[i] = 0;
+		return;
+	}
+}
+
+static int parse_args(void)
 {
 	char *p, *q, *eq;
-	int a, n;
+	int n;
 
-	cmd[0] = 0;
-	for (a = 1; a < argc; a++) {	/* one QDOS parameter may hold several words */
-		if (strlen(cmd) + strlen(argv[a]) + 2 >= sizeof cmd) { printf("qlboot: arguments too long\n"); return -1; }
-		strcat(cmd, argv[a]);
-		strcat(cmd, " ");
-	}
+	__asm__ volatile("trap #0\n\tjsr (%0)\n\tandi.w #0xdfff,sr"
+		: : "a"(read_m) : "d0", "d1", "a0", "a1", "memory", "cc");
+	if (m_len >= (int)sizeof cmd) { printf("qlboot: M$ is too long (max %d)\n", (int)sizeof cmd - 1); return -1; }
+	if (m_len > 0) printf("qlboot: M$=%s\n", cmd);
 	for (p = cmd; *p; p = q) {
 		while (*p == ' ') p++;
 		if (!*p) break;
@@ -98,12 +162,7 @@ static void rechp(unsigned long base)
 		: "d1", "d2", "d3", "a1", "a2", "a3", "memory", "cc");
 }
 
-static unsigned long be32(const unsigned char *p)
-{
-	return ((unsigned long)p[0] << 24) | (p[1] << 16) | (p[2] << 8) | p[3];
-}
-
-int main(int argc, char **argv)
+int main(void)
 {
 	static const char *prefix[] = { "flp1_", "win1_", "sdc1_", "flp2_", "win2_", "mdv1_", 0 };
 	char name[48];
@@ -114,7 +173,7 @@ int main(int argc, char **argv)
 	int k;
 
 	printf("Minix/QL loader\n");
-	if (parse_args(argc, argv) < 0) return 1;
+	if (parse_args() < 0) return 1;
 	if (imgname) {			/* explicit image name */
 		strcpy(name, imgname);
 		f = fopen(name, "rb");

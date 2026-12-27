@@ -7,7 +7,7 @@ sQLux** (Minerva 1.98 and the JS ROM); nothing has been tested on a real QL yet.
 
 - 720 KB floppy image: `ql/mkdisk.sh` -> `ql/build/minix_720.img`.
 - WIN hard disk: `ql/mkwin TOTAL_MB ROOT_MB USR_MB [out.win]`
-  (the `QLBOOT_ARGS` variable passes options to `qlboot`).
+  (the `QLBOOT_ARGS` environment variable passes options to `qlboot`, in `M$`).
 - Shorter boot banner (`src/mm/main.c`).
 - `mkminixfs.py`: bitmaps written in the 68000's big-endian word order. Before
   this, zones that were in use got reused and `/etc/mtab` failed.
@@ -98,9 +98,7 @@ depended on the stack): fixed. Pending: `root` has no password; `/etc/utmp` and
 
 ## Improvements to what is already done
 
-- `qlboot`: error messages go to the QDOS window, not to the Minix screen. The
-  message for an invalid option has not been seen; check it.
-- `qlboot`: consider a configuration file as an alternative to arguments.
+- `qlboot`: error messages go to the QDOS window, not to the Minix screen.
 - Two `fmX` pointing at the same file: today the exclusive open prevents it, but
   the error is a generic `EIO`. Detect it and report it properly.
 - `fmap`: the kernel does not know what is mounted; the check relies on
@@ -115,15 +113,14 @@ depended on the stack): fixed. Pending: `root` has no password; `/etc/utmp` and
 
 ## Known bugs
 
-- **Minerva does not boot Minix in the user's emulator, while the JS ROM does.**
-  Diagnosis from the user (not verified by me yet): Minerva needs TK2, and
-  programs compiled with C read their command-line parameters incorrectly. With
-  the JS ROM that works by accident; with Minerva + TK2 it works correctly; with
-  Minerva alone the parameters pointer ends up at an address that makes it fail.
-  To do: stop depending on the C startup code's `argc`/`argv` in `qlboot` (read
-  the QDOS job parameters explicitly and validate them), and check every
-  qdos-gcc program for the same problem. In sQLux it boots with both ROMs, so
-  the failing case has to be reproduced with plain Minerva and no TK2.
+- **Fixed 2026-12-27: Minerva without TK2 did not boot Minix.** The C runtime of `qlboot`
+  (`_envsetup`, before `main`) copied the TK2 default directories through the pointers at
+  `$AC/$B0/$B4` of the system variables; without TK2 they are 0 and the length came from ROM
+  address 0 (`$4C02` in Minerva, 3 in JS), smashing the stack. `qlboot` has its own empty
+  `_envsetup` and reads its options from the SuperBASIC variable `M$`, not from `argc`/`argv`.
+  sQLux always sets those pointers: to reproduce, `POKE_L` 0 to 164012, 164016 and 164020
+  before the EXEC. Any other qdos-gcc program for the QDOS side needs the same `_envsetup`.
+  **Confirm in the user's emulator.**
 - ~~`/bin/grep` crashes with a bus error~~ **Fixed.** Cause: at `-O2` GCC's
   bswap pass merges the two byte loads of `NEXT(p)` in `regexp.c` (`regtail`)
   into `movew %a0@(1),%d0`, an odd-address word access (address error on the

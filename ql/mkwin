@@ -26,8 +26,8 @@ if [ $USR -gt 0 ]; then
 	./mkusr.sh $T/usr
 	python3 tools/mkminixfs.py $T/minix_usr $((USR * 1024)) $((USR * 256)) $T/usr usrperms.txt >/dev/null
 fi
-# QLBOOT_ARGS (optional) goes to qlboot, e.g. QLBOOT_ARGS='root=fm1 fm1=win1_minix_root'
-echo "10 EXEC win1_qlboot${QLBOOT_ARGS:+;\"$QLBOOT_ARGS\"}" > $T/boot
+# QLBOOT_ARGS (optional) goes to qlboot in the BASIC variable M$, e.g. QLBOOT_ARGS='root=fm1 fm1=win1_minix_root'
+{ [ -z "$QLBOOT_ARGS" ] || echo "10 M\$=\"$QLBOOT_ARGS\""; echo '20 EXEC win1_qlboot'; } > $T/boot
 
 rm -f $OUT
 qxltool -w $OUT $TOTAL MINIX </dev/null >/dev/null 2>&1

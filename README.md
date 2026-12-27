@@ -96,11 +96,16 @@ the QIMI is the one tried most. Test: `mousetest [seconds [device]]`, e.g.
 QDOS loads nothing by itself: a `boot` file runs `EXEC <dev>_qlboot`.
 `qlboot` is a normal QDOS job that finds `minix_img` on the same device,
 loads and relocates it in the common heap and jumps to it; from then on that
-job is Minix. Options go in the EXEC string:
+job is Minix. Options go in the SuperBASIC variable `M$`, set before the EXEC:
 
 ```
-EXEC flp1_qlboot;"root=fm1 fm0=win1_a fm1=win1_b [image]"
+10 M$="root=fm1 fm0=win1_a fm1=win1_b [image]"
+20 EXEC flp1_qlboot
 ```
+
+The variable works with any ROM, with or without Toolkit II. The EXEC parameter
+string (`EXEC flp1_qlboot;"..."`) is no longer read. `M$` holds up to 255
+characters; without it, or empty, the defaults are used.
 
 | Option | Meaning |
 |---|---|
@@ -160,7 +165,7 @@ rubbish. With big partitions the driver needs a lot of QDOS memory for their map
 in QubATA) make the map smaller.
 
 To keep Minix inside QDOS files use `/dev/fmN` instead, on a partition that you have not
-given to `/dev/sdN`: `EXEC flp1_qlboot;"fm0=win1_minix_root fm1=win1_minix_usr"`. Both can
+given to `/dev/sdN`: `M$="fm0=win1_minix_root fm1=win1_minix_usr"`. Both can
 share a disk (`win1_` with files, `win2_` as `/dev/sd1`). What is written to `fmN` reaches
 the disk about one second later: wait a moment after `sync` before switching off.
 
