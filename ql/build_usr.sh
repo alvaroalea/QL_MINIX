@@ -15,7 +15,7 @@ for n in ctags ref virecover; do ONLY=$n ./build_dir.sh elvis -n $n | grep -v '^
 ./build_mgr.sh | grep -v '^build_mgr: ok\|^build_mgr: mgrstart ok' && FAIL="$FAIL mgr"
 ./build_mgrlib.sh >/dev/null || FAIL="$FAIL mgrlib"
 ./build_mgrclients.sh | grep ' FAIL' && FAIL="$FAIL mgrclients"
-# test programs used by the floppy root (/bin/bad) and the system tests
+# test programs (bad and pt are not put in the images, see rootcmds.sh)
 CF="-std=gnu89 -U__STDC__ -D_POSIX_SOURCE -D_MINIX -m68000 -mshort -ffreestanding -fno-pic -fno-ivopts -fno-tree-slsr -fno-tree-scev-cprop -fno-store-merging -fno-expensive-optimizations -fno-tree-ch -mstrict-align -O2 -w -I../src/include"
 LG=$(m68k-linux-gnu-gcc -m68000 -mshort -print-libgcc-file-name)
 for n in bad pt cols vdutest mousetest; do m68k-linux-gnu-gcc $CF -c test/$n.c -o build/cmd/$n.o && python3 tools/mkexe.py build/bin/$n build/lib/crtso.o build/cmd/$n.o build/lib/libc.a $LG; done

@@ -47,6 +47,7 @@
 #define UMASK		  60 
 #define CHROOT		  61 
 #define SETSID		  62	/* new (Minix/QL): become process group leader, drop the control tty */
+#define UNAME		  63	/* new (Minix/QL): name and version of the running system */
 
 /* The following are not system calls, but are processed like them. */
 #define KSIG		  64	/* kernel detected a signal */

@@ -212,6 +212,13 @@ Owners and modes of the files in the images are in `ql/rootfs/nodes.txt` and
 `who` and `users` show who is logged in (also in the MGR windows) and `last` the history,
 kept in `/usr/adm/wtmp`. That file only grows: empty it with `>/usr/adm/wtmp`.
 
+## System version (`uname`)
+
+`uname -a` prints `Minix ql 1.5 27Dec26 m68000 5380c223`: system, node, release, build date,
+machine and git commit of the sources (with a `+` if they had uncommitted changes). The data
+are in `minix_img` (new system call 63, `uname()`), so they are right even if only the
+system is rebuilt. `ql/build_sys.sh` sets the date and the commit.
+
 ## Console size (`cols`)
 
 The console has two sizes, chosen at run time:

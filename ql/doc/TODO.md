@@ -117,6 +117,7 @@ its pipe with `O_NONBLOCK` because of this.
   real problem is that the mapped file does not exist).
 - `ioctl` on block devices returns `ENOTTY` in `fs`; not needed now, but it
   limits future options.
+- `uname`: the machine is always `m68000`; the kernel could find out a 68020 (Super Gold Card).
 
 ## Known bugs
 

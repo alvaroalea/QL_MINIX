@@ -1,0 +1,15 @@
+uname
+uname - name and version of the running system
+
+  uname [-snrvmia]
+
+  -s  system name (default)      Minix
+  -n  node name                  ql
+  -r  release                    1.5
+  -v  version: build date        27Dec26
+  -m  machine                    m68000
+  -i  commit of the sources      5380c22f  (+ = with changes)
+  -a  all of them
+
+  The data come from the system image (minix_img) through the
+  uname() system call, not from this program.

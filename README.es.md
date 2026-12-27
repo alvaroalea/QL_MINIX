@@ -217,6 +217,13 @@ Los propietarios y permisos de los ficheros de las imágenes están en
 historial, que se guarda en `/usr/adm/wtmp`. Ese fichero solo crece: vacíalo con
 `>/usr/adm/wtmp`.
 
+## Versión del sistema (`uname`)
+
+`uname -a` muestra `Minix ql 1.5 27Dec26 m68000 5380c223`: sistema, nodo, versión, fecha de
+compilación, máquina y commit de git de las fuentes (con un `+` si tenían cambios sin
+commitear). Los datos están en `minix_img` (nueva llamada al sistema 63, `uname()`), así que
+son correctos aunque solo se recompile el sistema. `ql/build_sys.sh` pone la fecha y el commit.
+
 ## Tamaño de la consola (`cols`)
 
 La consola tiene dos tamaños, que se eligen en tiempo de ejecución:

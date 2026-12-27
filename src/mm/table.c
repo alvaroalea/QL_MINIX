@@ -79,7 +79,7 @@ int (*call_vec[NCALLS])() = {
 	no_sys,		/* 60 = umask	*/
 	no_sys,		/* 61 = chroot	*/
 	do_setsid,	/* 62 = setsid	*/
-	no_sys,		/* 63 = unused	*/
+	do_uname,	/* 63 = uname	*/
 
 	do_ksig,	/* 64 = KSIG: signals originating in the kernel	*/
 	no_sys,		/* 65 = UNPAUSE	*/

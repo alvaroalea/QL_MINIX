@@ -5,6 +5,8 @@
 
 #include "mm.h"
 #include <minix/callnr.h>
+#include <minix/com.h>
+#include <sys/utsname.h>
 #include "mproc.h"
 #include "param.h"
 
@@ -74,4 +76,29 @@ PUBLIC int do_setsid()
   rmp->mp_procgrp = rmp->mp_pid;
   tell_fs(SETSID, who, 0, 0);
   return(rmp->mp_pid);
+}
+
+/* Set by the build (ql/build_sys.sh): date of the build and git commit. */
+#ifndef UTS_VERSION
+#define UTS_VERSION	"unknown"
+#endif
+#ifndef UTS_ID
+#define UTS_ID		"unknown"
+#endif
+
+/* sysname, nodename, release, version, machine, idnumber */
+PRIVATE struct utsname uts = {
+  "Minix", "ql", "1.5", UTS_VERSION, "m68000", UTS_ID
+};
+
+/*===========================================================================*
+ *				do_uname				     *
+ *===========================================================================*/
+PUBLIC int do_uname()
+{
+/* UNAME (not in Minix 1.5): copy the names of this system to the caller.  They
+ * are kept here, in the system image, so programs never have to be recompiled.
+ */
+  return(mem_copy(MM_PROC_NR, D, (long) &uts, who, D, (long) addr,
+						(long) sizeof(uts)));
 }
