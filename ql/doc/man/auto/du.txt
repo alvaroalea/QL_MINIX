@@ -1,0 +1,6 @@
+du
+du - report on disk usage
+
+  Usage: du [-a] [-s] [-l levels] [startdir]
+
+  (From src/commands/du.c)

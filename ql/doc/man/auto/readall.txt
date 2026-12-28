@@ -1,0 +1,22 @@
+readall
+readall - read a whole device fast
+
+  Usage: readall [-b | -t] file
+
+  Readall reads all the blocks on a device as fast as it can.
+  If it hits an error, it stops reading in large units and
+  reads one block at a time. It reports on all errors it
+  finds.
+
+  If the -b flag is given, the output is a shell script that
+  can be run to mark all the bad blocks.
+
+  If the -t flag is given, only the total numbers of blocks is
+  reported.
+
+  Examples of usage:
+       readall /dev/hd1                # read /dev/hd1
+       readall -b /dev/hd2             # prepare bad block list on stdout
+       readall -t /dev/ram             # report size of ram disk
+
+  (From src/commands/readall.c)

@@ -1,0 +1,36 @@
+sort
+sort - sort a file of lines
+
+  Usage: sort [-funbirdcmt'x'] [+beg_pos [-end_pos]] [-o outfile] [file] ..
+
+  [opts] can be any of
+  -f : Fold upper case to lower.
+  -n : Sort to numeric value (optional decimal point) implies
+       -b
+  -b : Skip leading blanks
+  -i : Ignore chars outside ASCII range (040 - 0176)
+  -r : Reverse the sense of comparisons.
+  -d : Sort to dictionary order. Only letters, digits, comma's
+       and points are compared.
+  If any of these flags are used in [opts], then they override
+  all global ordering for this field.
+
+  I/O control flags are:
+  -u : Print uniq lines only once.
+  -c : Check if files are sorted in order.
+  -m : Merge already sorted files.
+  -o outfile : Name of output file. (Can be one of the input
+             files).
+               Default is stdout.
+  - : Take stdin as input.
+
+  Fields:
+  -t'x' : Field separating character is 'x'
+  +a.b : Start comparing at field 'a' with offset 'b'. A
+  missing 'b' is
+         taken to be 0.
+  -a.b : Stop comparing at field 'a' with offset 'b'. A
+         missing 'b' is taken to be 0.
+  A missing -a.b means the rest of the line.
+
+  (From src/commands/sort.c)

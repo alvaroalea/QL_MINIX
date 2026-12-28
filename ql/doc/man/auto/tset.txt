@@ -1,0 +1,6 @@
+tset
+tset - set the TERM variable
+
+  Usage:  tset  [ device_type ]
+
+  (From src/commands/tset.c)

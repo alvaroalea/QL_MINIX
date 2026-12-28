@@ -1,0 +1,6 @@
+roff
+roff - text justifier
+
+  Usage: roff [+00] [-00] [-s] [-h] file ...
+
+  (From src/commands/roff.c)

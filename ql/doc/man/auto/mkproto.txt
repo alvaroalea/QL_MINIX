@@ -1,0 +1,6 @@
+mkproto
+mkproto - make an mkfs prototype
+
+  Usage: mkproto [options] source_directory [prototype_file]
+
+  (From src/commands/mkproto.c)

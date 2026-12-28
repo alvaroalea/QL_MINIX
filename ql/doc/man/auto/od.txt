@@ -1,0 +1,6 @@
+od
+od - octal dump
+
+  Usage: od [-bcdhox] [file] [ [+] offset [.] [b] ]
+
+  (From src/commands/od.c)

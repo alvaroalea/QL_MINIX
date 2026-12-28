@@ -669,8 +669,9 @@ Diferencias con el original:
 - `mphoon` lleva solo la luna pequeña, reducida a la mitad (240x194, `qlmoon.c`).
 - `mless` espera un Return al final: `more` termina solo y la ventana se iba con él.
 - `mgrlock` acepta un Return si el usuario no tiene contraseña.
-- `snap` imprime con `epsfilter | lpr`. Su icono se queda en negro después del primer clic
-  (solo estético, sin resolver).
+- `snap` imprime con `epsfilter | lpr`. Su icono se quedaba en negro después del primer clic:
+  cambiar el vídeo inverso (`M_WOB`) borra la ventana y nadie volvía a dibujarlo (fallo del
+  original). Ahora `inverse()` lo dibuja tras cada cambio, invertido mientras dura `review`.
 - Las fuentes de `mgrbd` (xbd) **no se tocan**: su README prohíbe distribuir versiones
   modificadas. Todo se hace fuera (opciones del compilador, `compat`, iconos reducidos de
   18x12 a 14x9 por `ql/tools/mgrscale.py` al hacer la imagen).

@@ -1,0 +1,16 @@
+test, [
+test - test conditions
+
+  Grammar:     expr    ::= bexpr | bexpr "-o" expr ;
+               bexpr   ::= primary | primary "-a" bexpr ;
+               primary ::= unary-operator operand
+                       | operand binary-operator operand
+                       | operand
+                       | "(" expr ")"
+                       | "!" expr
+                       ;
+               unary-operator ::= "-r"|"-w"|"-f"|"-d"|"-s"|"-t"|"-z"|"-n";
+               binary-operator ::= "="|"!="|"-eq"|"-ne"|"-ge"|"-gt"|"-le"|"-lt";
+               operand ::= <any legal UNIX file name>
+
+  (From src/commands/test.c)

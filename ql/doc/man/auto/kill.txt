@@ -1,0 +1,6 @@
+kill
+kill - send a signal to a process
+
+  Usage: kill [-sig] pid
+
+  (From src/commands/kill.c)

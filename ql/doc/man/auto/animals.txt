@@ -1,0 +1,6 @@
+animals
+animals - guessing game
+
+  Usage:  animals  [ data_base ]
+
+  (From src/commands/animals.c)

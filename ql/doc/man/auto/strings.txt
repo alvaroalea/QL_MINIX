@@ -1,0 +1,25 @@
+strings
+strings - print ASCII strings in a file
+
+  usage: strings [-] [-o] [-num] file ...
+
+  Flags:    -     Search the entire file. If this option is not given, only
+                  the initialized data segment of files that
+                  appear to be "a.out" format is searched.
+            -o    Print the offset (in octal) with each
+                  string.
+            -len  Use "len" as the minimum string length. The
+                  default is 4.
+
+  Examples: strings core
+            strings -o a.out > str
+
+  Strings searches the specified file(s) for printable ASCII
+  strings (four or more printable characters followed by a
+  newline or a null) and writes them to the standard output.
+  This can be used to find out, for example, to find out what
+  program a "core" file came from, what kinds of error
+  messages are in an executable, or to see ASCII data hidden
+  in a "binary" data file.
+
+  (From src/commands/strings.c)

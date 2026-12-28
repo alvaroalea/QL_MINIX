@@ -1,0 +1,6 @@
+rmdir
+rmdir - remove a directory
+
+  Usage: rmdir dir ...
+
+  (From src/commands/rmdir.c)

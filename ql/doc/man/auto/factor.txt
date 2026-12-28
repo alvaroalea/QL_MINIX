@@ -1,0 +1,6 @@
+factor
+factor - print the prime factors of a number
+
+  Usage: factor n   (2 <= n < 2**31)
+
+  (From src/commands/factor.c)

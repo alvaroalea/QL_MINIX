@@ -1,0 +1,6 @@
+date
+date - print or set time and date
+
+  Usage: date [-q] [[MMDDYY]hhmm[ss]]
+
+  (From src/commands/date.c)

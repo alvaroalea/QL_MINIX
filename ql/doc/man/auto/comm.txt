@@ -1,0 +1,6 @@
+comm
+comm - select lines from two sorted files
+
+  Usage: comm [-[123]] file1 file2
+
+  (From src/commands/comm.c)

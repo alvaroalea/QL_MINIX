@@ -1,0 +1,6 @@
+cut
+cut - extract columns from a file or stdin
+
+  Usage: cut [-f{args} [-i] [-d'x']]|[-c{args}] [filename [...]]
+
+  (From src/commands/cut.c)

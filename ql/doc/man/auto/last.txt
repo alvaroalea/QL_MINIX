@@ -1,0 +1,50 @@
+last
+last - display the login history
+
+  Usage: last [-r] [-count] [-f file] [name] [tty] ...
+
+               Last(1) searches backwards through the file of
+               log-in records (/usr/adm/wtmp), displaying the
+               length of log-in sessions as requested by the
+               options:
+
+  Usage:       last [-r] [-count] [-f file] [name] [tty] ...
+
+               -r      Search backwards only until the last
+                       reboot record.
+
+               -count  Only print out <count> records. Last(1)
+                       stops when either -r or -count is
+                       satisfied, or at the end of the file if
+                       neither is given.
+
+               -f file Use "file" instead of "/usr/adm/wtmp".
+
+               name    Print records for the user "name".
+
+               tty     Print records for the terminal "tty". Actually,
+                       a list of names may be given and all
+                       records that match either the user or
+                       tty name are printed. If no names are
+                       given then all records are displayed.
+
+               A sigquit (^\) causes last(1) to display how
+               far it has gone back in the log-in record file,
+               it then continues. This is used to check on the
+               progress of long running searches. A sigint
+               will stop last(1).
+
+  Author:      Terrence W. Holm        May 1988
+
+  Revision:
+               Fred van Kempen, October 1989
+                -Adapted to MSS.
+                -Adapted to new utmp database.
+
+               Fred van Kempen, December 1989
+                -Adapted to POSIX (MINIX 1.5)
+
+               Fred van Kempen, January 1990
+                -Final edit for 1.5
+
+  (From src/commands/last.c)

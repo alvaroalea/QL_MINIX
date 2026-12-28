@@ -1,0 +1,6 @@
+getty
+getty - get tty speed
+
+  Usage: getty [-c filename] [-h] [-k] [-t] line [speed]
+
+  (From src/commands/getty.c)

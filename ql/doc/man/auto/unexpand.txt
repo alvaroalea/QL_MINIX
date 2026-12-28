@@ -1,0 +1,6 @@
+unexpand
+unexpand - convert spaces to tabs
+
+  Usage:  unexpand  [ -a ]  [ file ... ]
+
+  (From src/commands/unexpand.c)

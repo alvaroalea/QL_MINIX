@@ -1,0 +1,14 @@
+modem
+modem - Put modem into DIALIN or DIALOUT mode
+
+  Usage: modem [-d] [-g] <-i rings | -o> line
+
+  Exit:        1       OK, suspended/restarted GETTY
+               0       Error, GETTY would not listen
+               -1      Error in UTMP file
+               -2      TTY not found
+               -3      Process not GETTY
+               -4      Process busy
+               -5      Unknown process type
+
+  (From src/commands/modem.c)

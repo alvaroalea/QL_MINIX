@@ -1,0 +1,16 @@
+width
+width - force a file to a fixed width
+
+  This program reads an input file (by default, stdin), and
+  forces each line to a certain length (by default 80
+  columns). Lines that are shorter than this are padded with
+  spaces. Lines that are longer are truncated. Tabs are
+  expanded to spaces in the output.
+
+  Examples:    width x y       # copy x to y and make all lines 80 cols
+               width x         # copy x to stdout and force all lines to 80
+               width -40 x     # copy x to stdout and force to 40 cols
+               width -30 x y   # copy x to y and force to 30 cols
+               width -20       # copy stdin to stdout and force to 20 cols
+
+  (From src/commands/width.c)

@@ -1,0 +1,6 @@
+pr
+pr - print files
+
+  Usage: pr [+page] [-columns] [-h header] [-w<width>] [-l<length>] [-nMt] [files]
+
+  (From src/commands/pr.c)

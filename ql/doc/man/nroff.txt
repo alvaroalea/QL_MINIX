@@ -7,8 +7,6 @@ nroff - text formatter
       printer
     -d  debug (nroff.dbg)  -v  version     +n -n  page range
     -   read standard input
-  The last paragraph is only printed after a break, end the
-  text with ".br".  Macro packages are searched in
-    /usr/lib/tmac
-  (or $TMACDIR).  Bold and italic use the so/se capabilities
+  Macro packages are searched in /usr/lib/tmac (or $TMACDIR),
+  but there are none: -man does not work.  Bold and italic use the so/se capabilities
   of the termcap entry.

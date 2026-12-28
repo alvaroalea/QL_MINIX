@@ -1,0 +1,6 @@
+mkdir
+mkdir - make a directory
+
+  Usage: mkdir directory...
+
+  (From src/commands/mkdir.c)

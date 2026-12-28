@@ -1,0 +1,21 @@
+look
+look - look up words in the dictionary
+
+  Usage: look [-f] prefix[/suffix] [dictionary]
+
+  Looks for all words in the on-line dictionary
+  beginning with the specified <prefix> and ending
+  with <suffix>.
+
+  Fold to lower case if "-f" given. Use the file
+  "dictionary" or /usr/lib/dictionary.
+
+  This command was written for MINIX, and is slightly
+  different than the UNIX look(1). First of all, the
+  list of words is in a different place. Second, these
+  words are not sorted by -df. And finally, the
+  ``suffix'' option was added to limit the output of
+  the multiple variations of each word as contained
+  in the MINIX dictionary.
+
+  (From src/commands/look.c)

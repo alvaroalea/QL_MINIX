@@ -1,0 +1,6 @@
+head
+head - print the first few lines of a file
+
+  Usage: head [-n] [file ...]
+
+  (From src/commands/head.c)

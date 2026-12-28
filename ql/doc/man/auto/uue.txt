@@ -1,0 +1,9 @@
+uue
+uue - bulletproof version of uuencode
+
+  Usage: uue [-n] inputfile [-]
+
+  Uue -- encode a file so that it's printable ascii, short
+  lines
+
+  (From src/commands/uue.c)

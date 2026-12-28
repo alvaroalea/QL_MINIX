@@ -60,10 +60,10 @@ class FS:
     def write_zone(self, z, data):
         self.img[z * BS:z * BS + len(data)] = data
 
-    def make_inode(self, mode, size, zones, nlinks=1, gid=0, uid=0, rdev=None):
+    def make_inode(self, mode, size, zones, nlinks=1, gid=0, uid=0, rdev=None, mtime=None):
         n = self.alloc_inode()
         z = list(zones) + [0] * (9 - len(zones))
-        self.inodes[n] = struct.pack(">HHLLBB9H", mode, uid, size, self.now, gid, nlinks, *z)
+        self.inodes[n] = struct.pack(">HHLLBB9H", mode, uid, size, mtime or self.now, gid, nlinks, *z)
         return n
 
     def store_data(self, data):
@@ -170,7 +170,8 @@ def build(fs, hostdir, nodes, perms={}):
             elif item[0] == "f":
                 zones = fs.store_data(item[1])
                 mode, uid, gid = perms.get(full, (item[2], 0, 0))
-                cn = fs.make_inode(0o100000 | mode, len(item[1]), zones, gid=gid, uid=uid)
+                cn = fs.make_inode(0o100000 | mode, len(item[1]), zones, gid=gid, uid=uid,
+                                   mtime=fs.now + 1 if name.startswith("._man") else None)	# newer than man1, see mkman.py
                 entries.append((name, cn))
             else:
                 _, kind, major, minor, mode = item

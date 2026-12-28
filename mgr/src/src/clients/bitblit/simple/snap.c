@@ -57,13 +57,35 @@ static struct menu_entry rop[] =
 };
 /*}}}  */
 
+/*{{{  inverse -- set inverse or normal video; that clears the window: draw the icon again*/
+static int icon_w,icon_h;	/* icon size */
+static int inv=0;		/* inverse video is on */
+
+static void
+draw()
+{
+  if (inv) m_func(BIT_NOT(BIT_SRC));
+  m_bitcopyto(0,0,icon_w,icon_h,0,0,0,1);
+  if (inv) m_func(BIT_SRC);
+}
+
+static void
+inverse(on)
+int on;
+{
+  inv = on;
+  if (on) m_setmode(M_WOB);
+  else m_clearmode(M_WOB);
+  draw();
+}
+/*}}}  */
 /*{{{  cancel*/
 void
 cancel()
 {
   review = 0;
   m_putchar('\007');
-  m_clearmode(M_WOB);
+  inverse(0);
   m_flush();
 }
 /*}}}  */
@@ -85,7 +107,9 @@ int w,h;         /* window size */
 #endif
   m_shapewindow(wx,wy,w+10,h+10);
   m_clear();
-  m_bitcopyto(0,0,w,h,0,0,0,where);
+  icon_w = w;
+  icon_h = h;
+  draw();
   m_movecursor(w+20,h/2);
 }
 /*}}}  */
@@ -208,7 +232,7 @@ int main(argc,argv) int argc; char **argv;
 #ifdef QLMINIX
       if (!review && (x == x1 || y == y1)) break;	/* a click: nothing to snap */
 #endif
-      m_setmode(M_WOB);
+      inverse(1);
       wide = abs(x1-x);
       high = abs(y1-y);
       x = min(x,x1);
@@ -248,7 +272,7 @@ int main(argc,argv) int argc; char **argv;
         dprintf(stderr,"review %d,%d by %d,%d\n",x,y,wide,high);
         m_pop();
       }
-      m_clearmode(M_WOB);
+      inverse(0);
       m_clearmode(M_ACTIVATE);
       break;
       case 'E':               /* get the picture */
@@ -256,10 +280,7 @@ int main(argc,argv) int argc; char **argv;
       {
         bit_blit(tmp,0,0,wide,high,BIT_SRC,screen,x,y);
         m_pop();
-#ifdef QLMINIX
-        setup(1,w,h);			/* the pop has cleared the window */
-#endif
-        m_clearmode(M_WOB);
+        inverse(0);
         m_clearmode(M_ACTIVATE);
       }
       snapping = 0;
@@ -322,7 +343,7 @@ int main(argc,argv) int argc; char **argv;
       {
         alarm(CANCEL);
         review++;
-        m_setmode(M_WOB);
+        inverse(1);
       }
       break;
     }

@@ -1,0 +1,15 @@
+qlrtc
+qlrtc - synchronise the Minix clock and the QL clock (Minix/QL)
+
+  usage: qlrtc [-s | -w]
+
+       qlrtc           show both clocks
+       qlrtc -s        set the Minix clock from the QL clock
+       qlrtc -w        write the Minix clock to the QL clock
+
+  The QL clock is read and written through /dev/rtc (QDOS
+  MT.RCLCK and MT.SCLCK). Minix reads the QL clock by itself
+  at boot; -s is for resynchronising later. Only the superuser
+  can use -s and -w.
+
+  (From src/commands/qlrtc.c)

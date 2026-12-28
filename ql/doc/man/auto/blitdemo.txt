@@ -1,0 +1,11 @@
+blitdemo
+blitdemo - test program of Minix/QL
+
+  blitdemo [planes]: draws on the real screen through
+  libbitblit/ql (bit_open("/dev/vdu")).
+   Lines, memory->screen blits at odd x offsets with several
+   operations, an overlapping screen->screen copy, a circle
+   made of points; shows it for 6 s and gives the console
+   back. MGRPLANES=g|r|gr (default gr) selects the planes.
+
+  (From ql/test/blitdemo.c)

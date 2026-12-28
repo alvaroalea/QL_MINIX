@@ -1,0 +1,10 @@
+who
+who - see who is logged in
+
+  Usage: who [USER | DEVICE | am i]
+
+  The user log-in name, terminal port and log-in time
+  are displayed for all current users, or restricted
+  to the specified <USER>, <DEVICE> or the current user.
+
+  (From src/commands/who.c)

@@ -1,0 +1,6 @@
+cdiff
+cdiff - context diff
+
+  Usage: cdiff old new
+
+  (From src/commands/cdiff.c)

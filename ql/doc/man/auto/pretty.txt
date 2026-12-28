@@ -1,0 +1,18 @@
+pretty
+pretty - MINIX prettyprinter
+
+  This program is just a post processor for indent.
+  Unfortunately, indent can't quite produce MINIX format
+  output. This program takes the output from indent and fixes
+  up a couple of items:
+
+       - the first tab stop is at line_length 3 instead of 9
+       - short 'if', 'while' and 'for' statements should be on
+               a single line
+       - placement of comments
+       - return (value)  ==> return(value)
+       - etc.
+
+  To use pretty, install "indent" in /bin or /usr/bin.
+
+  (From src/commands/pretty.c)

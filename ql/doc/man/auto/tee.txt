@@ -1,0 +1,6 @@
+tee
+tee - pipe fitting
+
+  Usage: tee [-i] [-a] [files].
+
+  (From src/commands/tee.c)

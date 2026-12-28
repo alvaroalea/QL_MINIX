@@ -1,0 +1,6 @@
+file
+file - report on file type
+
+  Usage: file name ...
+
+  (From src/commands/file.c)

@@ -1,0 +1,6 @@
+tar
+tar - tape archiver
+
+  Usage: tar [cxt][vo][F][f] tarfile [files].
+
+  (From src/commands/tar.c)

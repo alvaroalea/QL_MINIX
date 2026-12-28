@@ -1,0 +1,10 @@
+mousetest
+mousetest - test program of Minix/QL
+
+  mousetest [seconds [device]]: reads /dev/mouse (QIMI; or
+  /dev/qimsi, /dev/thor) for some seconds (default 10) and
+  prints each
+   3 byte packet as "P left right dx dy", then the totals "SUM
+   dx dy". dy > 0 is up.
+
+  (From ql/test/mousetest.c)

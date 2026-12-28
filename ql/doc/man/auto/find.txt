@@ -1,0 +1,13 @@
+find
+find - look for files satisfying a predicate
+
+  Usage: find path-list predicate-list
+
+  Differences from UNIX version 7 find(1):
+   -name: no name allowed; only uid
+       e.g. find all core files: "find . -name core -a -print"
+   -xdev: do not cross file system boundaries
+
+  The "-atime" may not work well on Minix.
+
+  (From src/commands/find.c)

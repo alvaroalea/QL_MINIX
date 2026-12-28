@@ -1,0 +1,6 @@
+basename
+basename - print the last part of a path
+
+  Usage: basename string [suffix]
+
+  (From src/commands/basename.c)

@@ -1,0 +1,12 @@
+ptytest
+ptytest - test program of Minix/QL
+
+  ptytest: runs sh on a pty slave (/dev/ttyp0) and drives it
+  through the master (/dev/ptyp0),
+   with the select() of ql/mgr/compat. Checks: output and
+   echo, select timeout, FIONREAD, ^C on the slave (setsid +
+   control tty + signals), and EOF on the master after "exit".
+   Prints "ok name" / "FAIL name" lines and a final "ptytest
+   done".
+
+  (From ql/test/ptytest.c)

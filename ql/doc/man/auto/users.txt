@@ -1,0 +1,8 @@
+users
+users - list the users
+
+  A simple users(1) command for MINIX. Assumes tty0
+  to tty9 and ttyp0 to ttyp9 are the only possible login
+  devices.
+
+  (From src/commands/users.c)

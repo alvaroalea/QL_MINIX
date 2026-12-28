@@ -1,0 +1,26 @@
+fix
+fix - update a file from a list of differences: fix file difflist
+
+  Notes: files old and old.patch are equal after the following
+  commands
+    diff old new > difflist
+    patch old difflist > old.patch
+    the diff output is assumed to be produced by my diff
+    program. the difflist has the following form:
+    difflist ::= chunk*
+    chunk ::= append | delete | change ;
+    append ::= n1 'a' n2 [',' n3]? '\n' ['> ' line '\n'](n3 - n2 + 1)
+    delete ::= n1 [',' n2]? 'd' n3 '\n' ['< ' line '\n'](n2 - n1 + 1)
+    change ::= n1 [',' n2]? 'c' n3 [',' n4]? '\n'
+             ['< ' line '\n'](n2 - n1 + 1)
+             '---\n'
+             ['> ' line '\n'](n4 - n3 + 1)
+    where
+    - n[1234] is an unsigned integer
+    - "[pat](expr)" means "(expr) occurences of pat"
+    - "[pat]?" means "either pat or nothing"
+    the information in the diff listing is checked against the
+    file to which it is applied; an error is printed if there
+    is a conflict
+
+  (From src/commands/fix.c)

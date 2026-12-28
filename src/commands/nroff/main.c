@@ -963,7 +963,7 @@ profile ()
 		if (dc.flevel > 0)
 			fclose (sofile[dc.flevel]);
 	}
-	if (pg.lineno > 0)
+	if (pg.lineno > 0 || co.outp > 0)	/* co: less than one line of text */
 		space (HUGE);
 }
 

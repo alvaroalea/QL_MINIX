@@ -1,0 +1,9 @@
+cols
+cols - test program of Minix/QL
+
+  usage: cols 64|85
+
+  cols [64|85]: select the console width (ESC [ ? 3 l = 64
+  columns/8x8 font, ESC [ ? 3 h = 85 columns/6x8 font)
+
+  (From ql/test/cols.c)

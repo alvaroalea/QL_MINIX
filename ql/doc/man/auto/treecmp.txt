@@ -1,0 +1,25 @@
+treecmp
+treecmp - compare two trees
+
+  Usage: treecmp [-cv] old_dir new_dir
+
+  This program recursively compares two trees and reports on
+  differences. It can be used, for example, when a project
+  consists of a large number of files and directories. When a
+  new release (i.e., a new tree) has been prepared, the old
+  and new tree can be compared to give a list of what has
+  changed. The algorithm used is that the second tree is
+  recursively descended and for each file or directory found,
+  the corresponding one in the other tree checked. The two
+  arguments are not completely symmetric because the second
+  tree is descended, not the first one, but reversing the
+  arguments will still detect all the differences, only they
+  will be printed in a different order. The program needs lots
+  of stack space because routines with local arrays are called
+  recursively. The call is
+     treecmp [-cv] old_dir new_dir
+  The -v flag (verbose) prints the directory names as they are
+  processed. The -c flag (changes) just prints the names of
+  changed and new files.
+
+  (From src/commands/treecmp.c)

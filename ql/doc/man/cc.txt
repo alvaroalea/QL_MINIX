@@ -1,0 +1,23 @@
+cc, cpp, c68, as68, as, ld
+cc - C compiler of Minix/QL
+
+  cc [-c] [-S] [-E] [-o out] [-Dname[=v]] [-Uname] [-Idir]
+     [-lname] file.c|.s|.o ...
+
+  cc runs cpp | c68 | as68 | ld and leaves the program in a.out.
+    -E  only cpp (preprocessor)     -S  stop after c68 (file.s)
+    -c  stop after as68 (file.o)    -l  link /usr/lib/libNAME.a
+  int has 16 bits, long and pointers 32.
+  Headers: /usr/include.  Libraries: /usr/lib.
+
+  The parts:
+    cpp    GNU preprocessor
+    c68    C68 compiler, writes assembler for as68
+    as68   small assembler (ACK syntax), Minix objects
+    ld [-o out] [-s] [-S stack] [-u sym] [-L dir]
+       file.o|lib.a|-lname ...
+           linker.  /usr/lib/crtso.o must be the first file;
+           symbols have 8 significant characters
+    as [-o out] file.s
+           vasm: assembler with GNU syntax (reads gcc -S).  It
+           needs about 15 times the size of the source in memory

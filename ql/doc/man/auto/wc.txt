@@ -1,0 +1,6 @@
+wc
+wc - count lines, words and characters
+
+  Usage: wc [-lwc] [name ...]
+
+  (From src/commands/wc.c)

@@ -1,0 +1,6 @@
+at
+at - run a command at a specified time
+
+  Usage: at time [month day] [file]
+
+  (From src/commands/at.c)

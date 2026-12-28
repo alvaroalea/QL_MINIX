@@ -1,0 +1,32 @@
+readfs
+readfs - read a MINIX file system
+
+  Usage: readfs [-li] <special> [dirname]
+
+  Command: readfs - read and extract a MINIX filesystem.
+
+  Syntax:  readfs [-li] block-special [directory]
+
+  Flags: -l: Extract files and dirs and produce a mkfs-listing
+  on stdout
+         -i:   Information only: give the listing, but do not
+               extract files.
+
+  Examples: readfs /dev/fd1            # extract all files from /dev/fd1.
+            readfs -i /dev/hd2         # see what's on /dev/hd2.
+            readfs -l /dev/at0 rootfs  # extract and list the filesystem
+                                       # of /dev/at0 and put the tree
+                                       # in the directory `rootfs'.
+
+    Readfs reads a MINIX filesystem and extracts recursively
+    all directories
+  and files, and (optionally) produces a mkfs-listing of them
+  on stdout. The root directory contents are placed in the
+  current directory, unless a directory is given as argument,
+  in which case the contents are put there. Readfs tries to
+  restore the attributes (mode/uid/gid/time) of the files
+  extracted to those of the original files.
+  Special files are created as ordinary files, but the
+  mkfs-listing enables mkfs to restore them to original.
+
+  (From src/commands/readfs.c)

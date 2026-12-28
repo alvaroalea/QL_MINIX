@@ -1,0 +1,6 @@
+chmod
+chmod - change mode
+
+  Usage: chmod [absolute-mode | symbolic-mode] files
+
+  (From src/commands/chmod.c)

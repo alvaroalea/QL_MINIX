@@ -1,0 +1,6 @@
+mkfs
+mkfs  -  make the MINIX filesystem
+
+  Usage: mkfs [-ldt] special proto
+
+  (From src/commands/mkfs.c)

@@ -1,0 +1,6 @@
+paste
+paste - laminate files
+
+  Usage: paste [-s] [-d<delimiter>] file1 file2 ...
+
+  (From src/commands/paste.c)

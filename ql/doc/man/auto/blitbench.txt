@@ -1,0 +1,9 @@
+blitbench
+blitbench - test program of Minix/QL
+
+  blitbench: times the operations MGR does most (CPU ticks of
+  1/50 s, so every
+   test repeats until it has run for about 2 s). Draws on the
+   real screen.
+
+  (From ql/test/blitbench.c)

@@ -1,0 +1,6 @@
+rm
+rm - remove files
+
+  Usage: rm [-fir] file
+
+  (From src/commands/rm.c)

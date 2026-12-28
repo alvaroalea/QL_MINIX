@@ -1,0 +1,18 @@
+vol
+vol - break stdin into volumes
+
+  Usage: vol [-u] size block-special
+
+  This program reads standard input and writes it onto
+  diskettes, pausing at the start of each one. It's main use
+  is for saving files that are larger than a single diskette.
+  Vol just writes its standard input onto a diskette, and
+  prompts for a new one when it is full. This mechanism is
+  transparent to the process producing vol's standard input.
+  For example,
+       tar c - . | vol 360 /dev/fd0
+  puts the tar output as as many diskettes as needed. To read
+  them back in, use
+       vol -u 360 /dev/fd0 | tar x -
+
+  (From src/commands/vol.c)

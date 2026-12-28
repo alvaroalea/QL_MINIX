@@ -1,0 +1,24 @@
+badblocks
+badblocks - collect bad blocks in a file
+
+  Usage: badblocks block_special [up_to_7_blocks]
+
+  This program is written to handle BADBLOCKS on a hard or
+  floppy disk. The program asks for block_numbers. These
+  numbers can be obtained with the program disk_check; written
+  by A. Tanenbaum. It then creates a file on the disk
+  containing up to 7 bad blocks.
+
+  BUG:
+
+       When the zone_size > block_size it can happen that
+       the zone is already allocated. This means some
+       file is using this zone and may use all the blocks
+       including the bad one. This can be cured by inspecting
+       the zone_bitmap (is already done) and change the file
+       if this zone is used. This means that another zone must
+       be allocated and
+       the inode wich claims this zone must be found and
+       changed.
+
+  (From src/commands/badblocks.c)

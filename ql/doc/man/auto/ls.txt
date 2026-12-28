@@ -1,0 +1,6 @@
+ls
+ls - list files
+
+  Usage: ls -lgtaAsdrucifFR1C [file ...]
+
+  (From src/commands/ls.c)

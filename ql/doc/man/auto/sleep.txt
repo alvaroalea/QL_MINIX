@@ -1,0 +1,6 @@
+sleep
+sleep - suspend a process for x sec
+
+  Usage: sleep time
+
+  (From src/commands/sleep.c)

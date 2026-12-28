@@ -1,0 +1,15 @@
+pig
+NAME
+       pig -- eformatray inputway asway Igpay Atinlay
+
+SYNOPSIS
+       pig
+
+DESCRIPTION
+       Ethay   igpay   utilityway   eadsray  ethay  andardstay
+       inputway andway iteswray itway outway  otay  andardstay
+       outputway inway Igpay Atinlay.
+
+       Usefulway orfay eneratinggay onthlymay eportsray.
+
+  (From BSDGames/pig/pig.6)

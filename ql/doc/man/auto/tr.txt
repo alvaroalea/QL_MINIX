@@ -1,0 +1,11 @@
+tr
+tr - translate characters
+
+  Usage: tr [-cds] [string1 [string2]].
+
+  c: take complement of string1
+  d: delete input characters coded string1
+  s: squeeze multiple output characters of string2 into one
+  character
+
+  (From src/commands/tr.c)

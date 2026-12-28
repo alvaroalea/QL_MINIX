@@ -1,0 +1,6 @@
+ln
+ln - link a file
+
+  Usage: ln file1 [file2]
+
+  (From src/commands/ln.c)

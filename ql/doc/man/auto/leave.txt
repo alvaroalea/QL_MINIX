@@ -1,0 +1,6 @@
+leave
+leave - tell the user when to go home
+
+  Usage: leave [[+]hhmm]
+
+  (From src/commands/leave.c)

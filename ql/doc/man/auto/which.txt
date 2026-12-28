@@ -1,0 +1,6 @@
+which
+which - search paths for executable
+
+  Usage: which cmd [cmd, ..]
+
+  (From src/commands/which.c)

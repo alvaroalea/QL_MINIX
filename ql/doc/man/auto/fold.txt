@@ -1,0 +1,6 @@
+fold
+fold - folds long lines
+
+  Usage:  fold  [ -width ]  [ file ... ]
+
+  (From src/commands/fold.c)

@@ -1,0 +1,6 @@
+mount
+mount - mount a file system
+
+  Usage: mount special name [-r]
+
+  (From src/commands/mount.c)

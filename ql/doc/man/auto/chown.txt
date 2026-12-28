@@ -1,0 +1,6 @@
+chown
+chown-       Change the owner and/or group ID of a file
+
+  Usage: chown owner[.group] file ...
+
+  (From src/commands/chown.c)

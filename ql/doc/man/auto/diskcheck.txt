@@ -1,0 +1,6 @@
+diskcheck
+diskcheck - test a disk for bad blocks
+
+  Usage: diskcheck device start-block block-count
+
+  (From src/commands/diskcheck.c)

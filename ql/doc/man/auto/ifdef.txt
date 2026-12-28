@@ -1,0 +1,6 @@
+ifdef
+Ifdef - remove #ifdefs
+
+  Usage: ifdef [-t] [-Dsymbol] [-dsymbol] [-Usymbol] [-Isymbol] <file>
+
+  (From src/commands/ifdef.c)

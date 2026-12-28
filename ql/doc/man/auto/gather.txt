@@ -1,0 +1,33 @@
+gather
+gather - collect files for mailing
+
+  Usage: gather [-b bytes] [-s src_dir] [-d dst_dir] [-f file]
+
+  It sometimes happens that one needs to mail a large
+  directory full of files to someone. This program can be used
+  to collect these files into shar archives, compress and
+  uuencode them. The interesting property that it has is that
+  it makes sure that none of the archives are too big, and
+  that no files are split over two archives.
+
+  Syntax: gather [-s source_dir] [-d dest_dir] [-b
+  max_arch_size] [-f file]
+
+       -s source directory (where are the files to be sent)
+       -d destination dir (where should the archives be put)
+       -b bytes                (maximum size of the archives;
+                               default 60K)
+       -f file                 (use file_00.uue etc as archive
+                               names)
+
+  Examples:
+       gather                          # make 60K archives in this dir
+       gather  -d mailings -b 50000    # make 50K archives in mailings
+
+  Note:
+       The maximum size given by -b (default 60000 bytes) is
+       only an approximation, since it is hard to tell how big
+       the final file will be after shar'ing, compressing, and
+       uue'ing. A heuristic is used.
+
+  (From src/commands/gather.c)

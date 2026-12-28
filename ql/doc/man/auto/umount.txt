@@ -1,0 +1,6 @@
+umount
+umount - unmount a file system
+
+  Usage: umount special
+
+  (From src/commands/umount.c)

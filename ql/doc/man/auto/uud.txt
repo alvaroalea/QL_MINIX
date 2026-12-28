@@ -1,0 +1,8 @@
+uud
+uud - bulletproof version of uudecode
+
+  Usage: uud [-n] [-d] [-s dir] [-t dir] input-file
+
+  Uud -- decode a uuencoded file back to binary form.
+
+  (From src/commands/uud.c)

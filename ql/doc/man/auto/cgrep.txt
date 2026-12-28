@@ -1,0 +1,6 @@
+cgrep
+cgrep - grep and display context
+
+  Usage: cgrep [-a n] [-b n] [-f] [-l n] [-n] [-w n] pattern [filename... ]
+
+  (From src/commands/cgrep.c)

@@ -1,0 +1,9 @@
+write
+write - write to a logged in user
+
+  usage: write [-c] [-v] user [tty]
+
+  -c Read & write one character at a time (cbreak mode)
+  -v Verbose
+
+  (From src/commands/write.c)

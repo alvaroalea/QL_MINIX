@@ -1,0 +1,16 @@
+cpdir
+cpdir - copy a directory
+
+  Usage: cpdir [-msv] source destination
+
+   Use "cpdir [-v] src dst" to make a copy dst of directory
+   src.
+   Cpdir should behave like the UNIX shell command
+  (cd src; tar cf - .) | (mkdir dst; cd dst; tar xf -)
+
+   The -m "merge" flag enables you to copy into an existing
+   directory. The -s "similar" flag preserves the full mode,
+   uid, gid and times. The -v "verbose" flag enables you to
+   see what's going on when running cpdir.
+
+  (From src/commands/cpdir.c)

@@ -1,0 +1,33 @@
+backup
+backup - backup a directory
+
+  Usage: backup [-djmnstvz] dir1 dir2
+
+  This program recursively backs up a directory. It has two
+  typical uses:
+
+  1. Backing up a directory to 1 or more diskettes
+  2. Backing up RAM disk to a shadow directory on hard disk
+
+  The backup directory or medium may be empty, in which case,
+  the entire source directory is copied, or it may contain an
+  old backup, in which case only those files that are new or
+  out of date are copied. In this respect, 'backup' resembles
+  'make', except that no 'makefile' is needed. The backed up
+  copy may optionally be compressed to save space.
+
+  The following flags exist:
+
+       -d  At the top level, only back up directories (not
+           loose files)
+       -j  Don't copy junk: *.o, *.Z, *.bak, *.log, a.out, and
+           core
+       -m  If ENOSPC encountered, ask for another diskette
+       -n  No directories, only loose files are backed up
+       -s  Don't copy *.s files
+       -t  set creation date of target-file equal to cdate of
+           source-file
+       -v  Verbose (announce what is being done)
+       -z  Compress the backed up files
+
+  (From src/commands/backup.c)

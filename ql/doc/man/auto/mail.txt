@@ -1,0 +1,6 @@
+mail
+mail - send/receive mail
+
+  usage: mail [-v] user [...]
+
+  (From src/commands/mail.c)

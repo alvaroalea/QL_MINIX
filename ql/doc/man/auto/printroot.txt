@@ -1,0 +1,12 @@
+printroot
+printroot - print root device on stdout
+
+  This program figures out what the root device is by doing a
+  stat on it, and then searching /dev until it finds an entry
+  with the same device number. A typical use (probably the
+  only use) is in /etc/rc for initializing /etc/mtab, as
+  follows:
+
+       /usr/bin/printroot >/etc/mtab
+
+  (From src/commands/printroot.c)

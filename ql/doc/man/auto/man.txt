@@ -1,0 +1,17 @@
+man
+man - display and manage manual pages
+
+  Options:
+       man <ar-dir>? <ar-name>? <man-page>+
+               display <man-page> from <ar-name> in <ar-dir>.
+       man <ar-dir>? <ar-name>?
+               display contents of <ar-name> in <ar-dir>,
+               by using the <cursor-keys> and <return> a page
+               is choosen.
+
+  <ar-dir>     is a directory name starting with a '/'.
+               the default directory is '/usr/man'.
+
+  <ar-name>    is a digit, when no digit is used, chapter 1 searched.
+
+  (From src/commands/man.c)

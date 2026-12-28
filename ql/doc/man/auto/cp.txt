@@ -1,0 +1,6 @@
+cp
+cp - copy files
+
+  Usage:  cp f1 f2;  or  cp f1 ... fn d2
+
+  (From src/commands/cp.c)

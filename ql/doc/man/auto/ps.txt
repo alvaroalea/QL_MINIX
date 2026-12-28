@@ -1,0 +1,37 @@
+ps
+ps - print status
+
+  Usage: ps [-][alxU] [kernel mm fs]
+
+  Most fields are similar to V7 ps(1), except for CPU, NICE,
+  PRI which are absent, RECV which replaces WCHAN, and RUID
+  and PGRP that are extras. The info is obtained from the
+  following fields of proc, mproc and fproc:
+  F    - kernel status field, p_flags
+  S    - kernel status field, p_flags; mm status field, mp_flags (R if p_flags
+         is 0; Z if mp_flags == HANGING; T if mp_flags ==
+         STOPPED; else W).
+  UID  - mm eff uid field, mp_effuid
+  RUID - mm real uid field, mp_realuid
+  PID  - mm pid field, mp_pid
+  PPID - mm parent process index field, mp_parent (used as
+         index in proc).
+  PGRP - mm process group id mp_procgrp
+  ADDR - kernel physical text address, p_map[T].mem_phys
+  SZ   - kernel physical stack address + stack size - physical
+         text address, p_map[S].mem_phys + p_map[S].mem_len -
+         p_map[T].mem_phys
+  RECV - kernel process index field for message receiving,
+         p_getfrom If sleeping, mm's mp_flags, or fs's fp_task
+         are used for more info.
+  TTY  - fs controlling tty device field, fs_tty.
+  TIME - kernel user + system times fields, user_time +
+         sys_time
+  CMD  - system process index (converted to mnemonic name
+         obtained by reading tasktab array from kmem), or user
+         process argument list (obtained by reading reading
+         stack frame; the resulting address is used to get the
+         argument vector from user space and converted into a
+         concatenated argument list).
+
+  (From src/commands/ps.c)

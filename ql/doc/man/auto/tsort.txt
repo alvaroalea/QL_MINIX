@@ -1,0 +1,6 @@
+tsort
+tsort - topological sort of the output of lorder
+
+  Usage: tsort [infile] [outfile]
+
+  (From src/commands/tsort.c)

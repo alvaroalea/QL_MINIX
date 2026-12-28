@@ -1,0 +1,6 @@
+unshar
+unshar - extract files from a shell archive
+
+  Usage: unshar [-t] [-b] [-v] [-xfile] [file(s)]
+
+  (From src/commands/unshar.c)

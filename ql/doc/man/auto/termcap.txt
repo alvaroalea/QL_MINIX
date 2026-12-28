@@ -1,0 +1,6 @@
+termcap
+termcap - print termcap settings
+
+  Usage:  termcap  [ type ]
+
+  (From src/commands/termcap.c)

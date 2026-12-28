@@ -1,0 +1,6 @@
+split
+split - split a file
+
+  Usage: split [-n] [file [name]].
+
+  (From src/commands/split.c)

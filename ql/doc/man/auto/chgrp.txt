@@ -1,0 +1,6 @@
+chgrp
+chgrp  -  change group
+
+  Usage: chgrp group file ...
+
+  (From src/commands/chgrp.c)

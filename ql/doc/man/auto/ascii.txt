@@ -1,0 +1,6 @@
+ascii
+ascii - list lines with/without ASCII characters
+
+  Usage: ascii [-n] file
+
+  (From src/commands/ascii.c)

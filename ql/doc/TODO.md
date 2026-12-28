@@ -240,12 +240,19 @@ Done and tested:
 - `/etc/termcap` (entry `minix`/`ql`, 64x32) so `elvis`, `mined`, `ic`, `man`
   and `nroff` can use the screen.
 - `man` reads `/usr/man/man1` (the original path); pages are the
-  text files `ql/doc/man/*.txt`, packed by `ql/mkman.py`.
+  text files `ql/doc/man/*.txt` (by hand) and `ql/doc/man/auto/*.txt` (made by `ql/genman.py`
+  from the `.6` pages of the BSD games and the comments and usage messages of the Minix
+  commands; run it by hand, it needs groff), packed with their index by `ql/mkman.py`.
 
 Known problems / to do:
-- `nroff`: the last paragraph is only printed after a break (end the text with
-  `.br`); no macro package (`/usr/lib/tmac/tmac.an` is not in the sources), so
-  `-man` does not work.
+- `nroff`: no macro package, so `-man` does not work.  Its README announces a
+  `tmac.an`, but the 1.5 sources do not have it, and the BSD ones need `.if`, traps and
+  diversions, which this nroff lacks.  (Fixed 2026-12-28: a text shorter than one line was not
+  printed; bug of the original, the same on a PC.)
+- `man`: these have no page nor any documentation to make it from: `banner cat chmem ci clr co
+  crc dd df dhrystone echo ed expr fgrep fortune getlf id inodes login lpr nm passwd printenv pwd
+  rev sed sh shar size strip stty su sum sync time traverse ttt tty update whoami` (and the test
+  programs `test_bitblit cursetest nbtest tickt`).  `genman.py` prints this list.
 - `spell` takes a long time (comm reads the whole dictionary; the QL file
   access is slow). A smaller or faster dictionary would help.
 - `kermit`: file transfer (`send`/`receive`) not tested (no kermit on the host, only
@@ -271,7 +278,6 @@ Known problems / to do:
   a small machine, where the big programs say "not enough memory").  2026-12-27: 205 tests, all
   right with 4 MB.  Not covered: the programs that need a keyboard or the screen (`mined`,
   `elvis` in visual mode, `more`, `getlf`, most games), serial lines and MGR.
-- `fortune` has no `/usr/lib/fortune.dat` in the images, so it only prints an error.
 - `diff` keeps in memory the lines that differ: more than about 200 in a row is "out of memory".
 
 ## Documentation and repository

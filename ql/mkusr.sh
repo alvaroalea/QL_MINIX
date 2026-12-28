@@ -2,7 +2,7 @@
 # Populate DEST with the contents of the /usr file system (used by mkwin).
 #   /usr/bin           every compiled command that is not in the root /bin (rootcmds.sh)
 #   /usr/games         BSD games (build_games.sh), data in /usr/games/lib
-#   /usr/lib           dictionary (spell), tmac/ (nroff macros), ...
+#   /usr/lib           dictionary (spell), fortune.dat, tmac/ (nroff macros), ...
 #   /usr/man     manual pages (man archive man1 + index, see mkman.py)
 #   /usr/tmp /usr/adm /usr/spool/uucp  scratch, accounting, kermit lock files (elvis keeps its temporary files in /usr/tmp)
 # usage: mkusr.sh DEST
@@ -38,6 +38,7 @@ mkdir -p $DEST/games/lib
 cp build/games/* $DEST/games/ 2>/dev/null || true
 [ -d build/games.lib ] && cp -r build/games.lib/. $DEST/games/lib/
 ./mkdict.sh $DEST/lib/dictionary || true	# word list for spell (needs the host's /usr/share/dict)
+./mkfortune.sh $DEST/lib/fortune.dat || true	# from the 4.3BSD fortunes in ../2.11bsd
 [ -d usrlib ] && cp -r usrlib/. $DEST/lib/
 # native C compiler (build_devel.sh): /usr/include, /usr/lib/{crtso.o,libc.a,c68rt.o}
 [ -d build/devel ] && cp -r build/devel/. $DEST/

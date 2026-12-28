@@ -1,0 +1,6 @@
+touch
+touch - force file creation time to the present time
+
+  Usage: touch [-c] file...
+
+  (From src/commands/touch.c)

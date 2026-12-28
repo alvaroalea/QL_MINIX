@@ -1,0 +1,28 @@
+cron
+cron - clock daemon
+
+     Cron is the clock daemon. It is typically started up from
+     the /etc/rc file by the line:
+             /usr/bin/cron
+     Cron automatically puts itself in the background, so no &
+     is needed. If cron is used, it runs all day, spending
+     most of its time asleep. Once a minute it wakes up and
+     examines /usr/lib/crontab to see if there are any
+     commands to be executed. The format of this table is the
+     same as in UNIX, except that % is not allowed to indicate
+     'new line.'
+
+     Each crontab entry has six fields:
+        minute    hour  day-of-the-month  month  day-of-the-week  command
+     Each entry is checked in turn, and any entry matching the
+     current time is executed. The entry * matches anything.
+     Some examples:
+
+  min hr dat mo day   command
+   *  *   *  *   *    /usr/bin/date >/dev/tty0   #print date every minute
+   0  *   *  *   *    /usr/bin/date >/dev/tty0   #print date on the hour
+  30  4   *  *  1-5   /bin/backup /dev/fd1       #do backup Mon-Fri at 0430
+  30 19   *  *  1,3,5 /etc/backup /dev/fd1       #Mon, Wed, Fri at 1930
+   0  9  25 12   *    /usr/bin/sing >/dev/tty0   #Xmas morning at 0900 only
+
+  (From src/commands/cron.c)

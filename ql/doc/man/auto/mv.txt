@@ -1,0 +1,6 @@
+mv
+mv - move files
+
+  Usage: mv file1 file2 or mv dir1 dir2 or mv file1 file2 ... dir
+
+  (From src/commands/mv.c)

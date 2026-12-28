@@ -1,0 +1,6 @@
+expand
+expand - expand tabs to spaces
+
+  Usage:  expand  [ -tab1,tab2,tab3,... ]  [ file ... ]
+
+  (From src/commands/expand.c)

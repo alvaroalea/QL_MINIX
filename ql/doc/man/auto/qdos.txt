@@ -1,0 +1,28 @@
+qdos
+qdos - move files between Minix and QDOS file systems (Minix/QL)
+
+  usage: qdosdir [-lR] [NAME]
+         qdosread NAME
+         qdoswrite NAME
+         qdos -d[lR] [NAME] | -r NAME | -w NAME
+
+  Like tos on the Atari ST: one program, three functions,
+  chosen by the option or by the name it is called with (ln
+  qdos qdosdir ...).
+
+       qdosdir [-lR] [NAME]    list a QDOS directory (default flp1_)
+       qdos -d[lR] [NAME]
+       qdosread NAME           copy the QDOS file NAME to the standard output
+       qdos -r NAME
+       qdoswrite NAME          copy the standard input to the QDOS file NAME
+       qdos -w NAME            (an existing file is replaced)
+
+  NAME is a QDOS name: flp1_file, win1_dir_file, ram1_x...
+  Options:
+       l: long listing (size, type, date)
+       R: list the sub-directories recursively
+  QDOS text files use NL as line end, like Minix: no
+  conversion is needed. The work is done by the kernel through
+  /dev/qdos (only one transfer at a time).
+
+  (From src/commands/qdos.c)

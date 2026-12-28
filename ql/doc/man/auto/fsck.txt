@@ -1,0 +1,6 @@
+fsck
+fsck - file system checker
+
+  Usage: fsck [-acilrsz] file
+
+  (From src/commands/fsck.c)

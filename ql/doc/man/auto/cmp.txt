@@ -1,0 +1,6 @@
+cmp
+cmp - compare two files
+
+  Usage: cmp [-l | -s] file1 file2
+
+  (From src/commands/cmp.c)

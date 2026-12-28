@@ -1,0 +1,7 @@
+mknod
+mknod - build a special file
+
+  Usage: mknod name c major minor
+         mknod name b major minor size_in_blocks
+
+  (From src/commands/mknod.c)

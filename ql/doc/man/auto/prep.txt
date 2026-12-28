@@ -1,0 +1,6 @@
+prep
+prep - prepare file for statistics
+
+  Usage: prep [file]
+
+  (From src/commands/prep.c)

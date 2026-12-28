@@ -1,0 +1,11 @@
+vdutest
+vdutest - test program of Minix/QL
+
+  vdutest [die]: test of /dev/vdu (screen ownership for MGR).
+   Reads the screen description, switches the console off,
+   draws a pattern straight into the QL framebuffer (green
+   plane, red plane, both), waits 5 s and gives the screen
+   back. With "die" it exits without giving it back: the
+   kernel must restore the console by itself.
+
+  (From ql/test/vdutest.c)

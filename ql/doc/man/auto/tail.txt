@@ -1,0 +1,6 @@
+tail
+tail - print the end of a file
+
+  Usage: tail [+/-[number][lc]] [files]
+
+  (From src/commands/tail.c)

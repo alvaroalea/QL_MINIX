@@ -1,0 +1,6 @@
+gres
+gres - grep and substitute
+
+  Usage: gres [-g] search replace [file ...]
+
+  (From src/commands/gres.c)

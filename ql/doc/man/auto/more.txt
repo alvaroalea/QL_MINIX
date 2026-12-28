@@ -1,0 +1,6 @@
+more
+more - show a file page by page
+
+  Usage: more [-dfln] [+linenum | +/pattern] name1 name2 ...
+
+  (From src/commands/more.c)

@@ -1,0 +1,16 @@
+diff
+diff  - print differences between 2 files
+
+  Usage: diff file1 file2
+
+    Poor man's implementation of diff(1)
+  - no options available
+  - may give more output than other diffs, due to the
+        straight-forward algorithm
+  - runs out of memory if the differing chunks become too
+         large
+  - input line length should not exceed LINELEN; longer lines
+          are truncated,
+    while only the first LINELEN characters are compared
+
+  (From src/commands/diff.c)

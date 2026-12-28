@@ -1,0 +1,6 @@
+uniq
+uniq - compact repeated lines
+
+  Usage: uniq [-udc] [+n] [-n] [input [output]]
+
+  (From src/commands/uniq.c)

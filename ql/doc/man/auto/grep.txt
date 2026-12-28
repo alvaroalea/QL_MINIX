@@ -1,0 +1,36 @@
+grep
+grep - search a file for a pattern
+
+  Usage: grep [-lnsv] [-e] expression [file ...]
+
+  Grep searches files for lines containing a pattern, as
+  specified by a regular expression, and prints those lines.
+  It is invoked by:
+       grep [flags] [pattern] [file ...]
+
+  Flags:
+       -e pattern      useful when pattern begins with '-'
+       -l              prints just file names, no lines
+                       (quietly overrides -n)
+       -n              printed lines are preceded by relative
+                       line numbers
+       -s              prints errors only (quietly overrides
+                       -l and -n)
+       -v              prints lines which don't contain the
+                       pattern
+
+  Semantic note:
+       If both -l and -v are specified, grep prints the names
+       of those files which do not contain the pattern
+       *anywhere*.
+
+  Exit:
+       Grep sets an exit status which can be tested by the
+       caller. Note that these settings are not necessarily
+       compatible with any other version of grep, especially
+       when -v is specified. Possible status values are:
+         0     if any matches are found
+         1     if no matches are found
+         2     if syntax errors are detected or any file cannot be opened
+
+  (From src/commands/grep.c)
