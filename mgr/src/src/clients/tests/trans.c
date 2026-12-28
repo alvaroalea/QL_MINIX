@@ -1,5 +1,6 @@
 /*{{{}}}*/
-/*{{{  #includes*/
+/*{{{  #include <termios.h>
+#includes*/
 #include <mgr/mgr.h>
 /*}}}  */
 
@@ -37,6 +38,13 @@ int main(int argc, char *argv[])
 
   m_setup(M_MODEOK);
   m_ttyset();
+#ifdef QLMINIX
+  {
+    struct termios t;		/* m_ttyset leaves DEL working: not good for binary data */
+
+    tcgetattr(1,&t); t.c_lflag=0; tcsetattr(1,TCSADRAIN,&t);
+  }
+#endif
   m_func(BIT_SRC);
   m_bitldto(48,34,0,0,1,204);
   fwrite(frog1_data,204,1,m_termout);

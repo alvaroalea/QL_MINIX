@@ -75,7 +75,14 @@ int w,h;         /* window size */
 {
   int wx,wy;	/* window position */
 
+#ifdef QLMINIX			/* another reshape would give another redraw event, for ever */
+  int ww,wh;
+
+  get_size(&wx,&wy,&ww,&wh);
+  if (ww != w+10 - 2*m_getbordersize() || wh != h+10 - 2*m_getbordersize())
+#else
   get_size(&wx,&wy,0,0);
+#endif
   m_shapewindow(wx,wy,w+10,h+10);
   m_clear();
   m_bitcopyto(0,0,w,h,0,0,0,where);
@@ -135,7 +142,11 @@ int main(argc,argv) int argc; char **argv;
 
   if ((printer = getenv("PRINTER")) == (char *) 0)
   printer = PRINTER;
+#ifdef QLMINIX
+  strcpy(cmd,"epsfilter | lpr");	/* an Epson compatible printer */
+#else
   sprintf(cmd,"lpr -P%s -J%s -v",printer,name);
+#endif
 
   /* setup mgr library */
 
@@ -194,6 +205,9 @@ int main(argc,argv) int argc; char **argv;
       n = sscanf(buff+1,"%d %d %d %d",&x,&y,&x1,&y1);
       if (n < 4)
       break;;
+#ifdef QLMINIX
+      if (!review && (x == x1 || y == y1)) break;	/* a click: nothing to snap */
+#endif
       m_setmode(M_WOB);
       wide = abs(x1-x);
       high = abs(y1-y);
@@ -242,6 +256,9 @@ int main(argc,argv) int argc; char **argv;
       {
         bit_blit(tmp,0,0,wide,high,BIT_SRC,screen,x,y);
         m_pop();
+#ifdef QLMINIX
+        setup(1,w,h);			/* the pop has cleared the window */
+#endif
         m_clearmode(M_WOB);
         m_clearmode(M_ACTIVATE);
       }

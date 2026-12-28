@@ -30,6 +30,11 @@
 #define ON 1  /* plotting states */
 #define OFF 0
 #define Random() ((unsigned int)rand())
+#ifdef QLMINIX			/* rand() has 15 bits: there would be no negative coordinates */
+#define Coord() ((short)((rand()-0x4000)*2))
+#else
+#define Coord() Random()
+#endif
 /*}}}  */
 
 /*{{{  variables*/
@@ -143,8 +148,8 @@ static void fly (where) BITMAP *where;
     /* initialize galaxy */
     do 
     {
-      stp->x = Random();
-      stp->y = Random();
+      stp->x = Coord();
+      stp->y = Coord();
       stp->z = (Random() % MAXZ) + 1;
       stp->color = Random() & ((1 << BIT_DEPTH(where))-1);
     } while(project(where,stp->x, stp->y, stp->z, stp->color, ON)); /* on screen? */
@@ -166,8 +171,8 @@ static void dofly (where) BITMAP *where;
     if ((stp->z -= SPEED) <= 0)
     {
       /* star went past us */
-      stp->x = Random();
-      stp->y = Random();
+      stp->x = Coord();
+      stp->y = Coord();
       stp->z = MAXZ;
     }
     else
@@ -178,8 +183,8 @@ static void dofly (where) BITMAP *where;
     if (project(where,stp->x, stp->y, stp->z, stp->color, ON))
     {
       /* if projection is off screen, get a new position */
-      stp->x = Random();
-      stp->y = Random();
+      stp->x = Coord();
+      stp->y = Coord();
       stp->z = MAXZ;
     }
     ++stp;
@@ -235,11 +240,15 @@ int main(int argc, char *argv[])
   /*{{{  set up tty*/
   tcgetattr(0,&sg);
   save=sg;
+#ifdef QLMINIX			/* the raw mode does not turn RETURN into a new line */
+  sg.c_lflag=ICANON|ISIG;
+#else
   sg.c_iflag=ICRNL;
   sg.c_lflag=0;
   memset(sg.c_cc,_POSIX_VDISABLE,NCCS);
   sg.c_cc[VTIME]=0;
   sg.c_cc[VMIN]=1;
+#endif
   tcsetattr(0,TCSANOW,&sg);
   /*}}}  */
 
@@ -265,9 +274,15 @@ int main(int argc, char *argv[])
     /*{{{  default*/
     default: while (1)
     {
+#ifdef QLMINIX
+      buff[0]='\0';
+      if (fgets(buff,sizeof(buff),stdin) == NULL) { clearerr(stdin); continue; }
+      if (strchr(buff,'\n')) *strchr(buff,'\n')='\0';
+#else
       fgets(buff,sizeof(buff),stdin);
+#endif
       kill(pid,SIGALRM);	/* change directions */
-      if (strcmp(pwd->pw_passwd,crypt(buff,pwd->pw_passwd)) == 0)
+      if (*pwd->pw_passwd == 0 || strcmp(pwd->pw_passwd,crypt(buff,pwd->pw_passwd)) == 0)
       {
         kill(pid,SIGKILL);
         while(wait(0)!=pid);

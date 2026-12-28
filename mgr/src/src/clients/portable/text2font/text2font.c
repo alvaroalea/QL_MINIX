@@ -17,13 +17,13 @@
 int main()
 {
   int f_type, f_wide, f_high, f_base, f_count, f_start;
-  int nbits;				/* # of bits total */
+  unsigned int nbits;				/* # of bits total */
   int c;
   int bpl;				/* # of bits per scan line */
   char *bigbuf;
   char *cp;
   int bit;
-  int i;
+  unsigned int i;
   int line;
   
   if (6 != scanf ("%d %d %d %d %d %d",
@@ -79,7 +79,7 @@ int main()
 			   i + f_start);
 		  goto premature;
 		}
-	      (*(bigbuf+i*f_wide+line*bpl+bit)) = (char) c;
+	      (*(bigbuf+i*f_wide+(long)line*bpl+bit)) = (char) c;
 	    }
 	}
     }

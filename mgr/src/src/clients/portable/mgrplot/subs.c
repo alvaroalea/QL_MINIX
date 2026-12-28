@@ -15,6 +15,7 @@
 #define X(x)	(scale?(int)(((x)-xmin) * xscale):(x))
 #define dprintf	if(debug)fprintf
 #define GMAX 	999
+#define pause	do_pause		/* there is a pause() in unistd.h */
 
 static int scale = 0;			/* TRUE if scaling on */
 static int xmin = 0 ,ymin = 0;		/* minimum plotting coord */

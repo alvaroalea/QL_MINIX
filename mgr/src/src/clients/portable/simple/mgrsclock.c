@@ -41,7 +41,7 @@ int main(int argc,char *argv[])
     fprintf(stderr,"Usage: mgrsclock mm:ss\n");
     exit(1);
   }
-  end_time=time((time_t*)0)+mm*60+ss;
+  end_time=time((time_t*)0)+(time_t)mm*60+ss;
   /*}}}  */
   /*{{{  set up*/
   ckmgrterm(*argv);
@@ -80,7 +80,7 @@ int main(int argc,char *argv[])
   while ((sand=(end_time-time((time_t*)0)))>=(time_t)0)
   {
     m_movecursor((width-font_width*(sizeof("00:00")-1))/2,height);
-    fprintf(m_termout,"%02d:%02d",sand/60,sand%60);
+    fprintf(m_termout,"%02d:%02d",(int)(sand/60),(int)(sand%60));
     m_flush();
     sleep(1);
   }

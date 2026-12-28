@@ -28,7 +28,11 @@
 #define ICON_CLOSED	"file_shut"
 #define ICON_OPEN		"file_open"
 #define ICON_WINK		"file_shutb"
+#ifdef QLMINIX
+#define CMDNAME		"cat >>cut.out"	/* default command (there is no hm) */
+#else
 #define CMDNAME		"hm -s"	/* default command */
+#endif
 #define SLOP			3			/* space around the window */
 
 #define MENU_COUNT		(sizeof(menu)/sizeof(struct menu_entry))

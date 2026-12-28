@@ -84,6 +84,19 @@ int mouse_get(int mouse, int *x_delta, int *y_delta)
 		}
 		else if( old_butstate == 0 && soon_get_event( mouse)) {
 			get_ms_event( &buffered_ms_event);
+#ifdef QLMINIX
+			/* the mouse may move between the two buttons of a chord */
+			{
+			int n = 16;
+
+			while( buffered_ms_event.ev_butstate == ev.ev_butstate
+					&& --n > 0 && soon_get_event( mouse)) {
+				ev.ev_dx += buffered_ms_event.ev_dx;
+				ev.ev_dy += buffered_ms_event.ev_dy;
+				get_ms_event( &buffered_ms_event);
+			}
+			}
+#endif
 			if( buffered_ms_event.ev_butstate
 					== (MS_BUTLEFT| MS_BUTRIGHT)) {
 				ev.ev_dx += buffered_ms_event.ev_dx;
@@ -126,6 +139,9 @@ int mouse_count()
 fd_set r;
 struct timeval timeout;
 
+#ifdef EMUMIDMSBUT
+	if( mouse_event_buffered) return 1;
+#endif
 	FD_ZERO(&r); FD_SET(mfd, &r);
 	timeout.tv_sec = 0;
 	timeout.tv_usec = 0;

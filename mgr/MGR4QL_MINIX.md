@@ -639,3 +639,112 @@ prueba en un QL real.
 Después (2026-12-27): `mgrstart` anota en `utmp`/`wtmp` la salida de las ventanas y recoge los
 procesos terminados. Antes quedaban `<defunct>`: una señal no interrumpe a un proceso
 bloqueado en una tubería (`do_unpause` de `src/fs/pipe.c`), así que ahora lee con `O_NONBLOCK`.
+
+## 17. Clientes: incluidos y excluidos (2026-12-28)
+
+La tabla está en `ALL` de `ql/build_mgrclients.sh` (`DIR/FUENTE[+FUENTE][:NOMBRE[:HEAP]]`).
+Uso de cada uno: `man mgrclients`, `man mgrtools`, `man mgricons`. Probados en sQLux con
+`RAMTOP` 1984, `SPEED` 2, QIMI y Minerva; `mgreyes` y el arranque también con `RAMTOP` 1024
+y con la ROM JS. No hay prueba en un QL real.
+
+### 17.1 Incluidos
+
+- **Demos y relojes**: bounce grid hilbert cycle walk mgreyes ak_eyes grav stringart ico
+  mphoon clock clock2 clock3 mclock mgrsclock. **Juego**: mgrbd (Boulder Dash).
+- **Ventanas y menús**: mnew mvi mless close oclose resetwin startup window_print mgrmode
+  setname ify menu set_termcap ismgrterm nonmgrterm set_console mgrcut hpmgr mgrlock; scripts
+  bury cursor font loadfont shape showfont square.
+- **Correo**: mgrbiff mgrmail iconmail (miran `/usr/spool/mail/$USER`).
+- **Iconos, mapas de bits, fuentes**: show rotate zoom browse pilot mgrview screendump snap
+  mgrmag squeeze unsqueeze mgrplot mgrsketch pbmrawtomgr pgmrawtomgr ppmrawtomgr bdftomgr
+  mgrfont2vga vgafont2mgr text2font font2text fontinfo mgrshowfont; impresora: epsfilter
+  tjfilter hp_raster lasergrafix.
+- **Pruebas** (`/usr/mgr/tests`): event half many spot test_menu trans.
+
+Diferencias con el original:
+
+- `cut` se llama **`mgrcut`** (Minix ya tiene `cut`); sin argumentos añade a `cut.out` (el
+  original llamaba a `hm`, que no existe aquí).
+- `menu` era un script de `awk`: ahora es C (`ql/mgr/compat/menu.c`), con las mismas opciones.
+- `mphoon` lleva solo la luna pequeña, reducida a la mitad (240x194, `qlmoon.c`).
+- `mless` espera un Return al final: `more` termina solo y la ventana se iba con él.
+- `mgrlock` acepta un Return si el usuario no tiene contraseña.
+- `snap` imprime con `epsfilter | lpr`. Su icono se queda en negro después del primer clic
+  (solo estético, sin resolver).
+- Las fuentes de `mgrbd` (xbd) **no se tocan**: su README prohíbe distribuir versiones
+  modificadas. Todo se hace fuera (opciones del compilador, `compat`, iconos reducidos de
+  18x12 a 14x9 por `ql/tools/mgrscale.py` al hacer la imagen).
+
+Comprobados solo en parte: `window_print` y los filtros de impresora (sin impresora; se miró
+la salida), los avisos de correo nuevo, `mgrview` (solo la ayuda), `set_console` (solo que
+termina bien).
+
+### 17.2 Excluidos
+
+| Programa | Motivo |
+|---|---|
+| `chess` | es solo la ventana de `/usr/games/chess`, que Minix no tiene |
+| `maze` | juego en red (UDP): no hay red |
+| `Mtx`, `mgrload`, `MDmgrload`, `Rmgr` | conexiones remotas o carga de máquinas en red; estadísticas de kernels BSD/SunOS |
+| `Sun/*` | hardware y kernel de SunOS |
+| `Vcr` | mando del reproductor de películas y audio de Sun, ventana de 900 puntos |
+| `movie/*`, `Movie/*`, `fade` | necesitan un servidor con la opción `MOVIE` y sus grabaciones (megabytes) |
+| `mgrmsgs`, `iconmsgs` | avisan de mensajes del `msgs` de BSD, que no existe |
+| `omgrmail` | versión antigua de `mgrmail` |
+| `Msg` (`do`, `client`, `menus`, `send`) | demo de mensajes con alias de csh; `do` es palabra reservada de sh |
+| `colormap`, `setcolormap2`, `set_colormap`, `invert_color`, script `color` | color: el servidor del QL es monocromo y no hay paleta |
+| `dmgr`, `gropbm`, `fontview`, `table`, `widths` | necesitan ditroff o groff |
+| `texmgr` | visor de DVI: falta TeX (y `dvistuff.h` en las fuentes) |
+| `pgs` | necesita Ghostscript |
+| `pbm/*` | necesita la biblioteca de pbmplus; se incluyen los tres `p?mrawtomgr`, que no la usan |
+| `xbde` | editor de niveles de `mgrbd` para X11 |
+| `Ft2fnt` | fuentes del Unix PC de AT&T |
+| `ascfnt`, `fntasc` | formato antiguo de 16 bits, que este servidor no carga; para el actual están `font2text` y `text2font` |
+| `xbm2mgricon` | no convierte nada: es un ejemplo que siempre escribe el mismo icono |
+| `vgamisc`, `libcoh` | otros sistemas (Linux con VGA, Coherent) |
+| tests `hfont`, `test_rop` | pensados para una pantalla de unos 1000 puntos |
+| script `c_menu` | depende de `awk` y del formato de errores de otro compilador |
+| `Nethack.sh` | no hay Nethack |
+| `bitmaptoc`, `fonttoc` | herramientas de compilación; no se estudiaron para Minix |
+
+### 17.3 Errores corregidos y trampas
+
+- **`mgreyes` no redibujaba al cambiar el tamaño**: el servidor agotaba su heap. Hay dos
+  servidores: `/usr/mgr/mgr.big` (heap 0x30000), si hay memoria (lo mira `mgrstart` lanzando
+  `memprobe`), y `/usr/bin/mgr` (0x10000).
+- **El fondo no avanzaba y Ctrl+C / Ctrl+Z colgaban todo**: `kbd_takeq` dejaba a QDOS una
+  cola de teclado sin ventana delante; al pulsar Ctrl+C, QDOS recorría basura. Ahora hay una
+  ventana falsa y se cambia el código de cambio de cola (`SV_CQCH`). Además `do_unpause`
+  mandaba el `CANCEL` a otro terminal, y `CRMOD` se perdía en la capa termios.
+- **Botón central**: `EMUMIDMSBUT` no estaba activado; con un ratón de dos botones los menús
+  de los programas eran inalcanzables. Ahora los dos botones a la vez son el central, aunque
+  el ratón se mueva entre las dos pulsaciones.
+- **DEL no terminaba los clientes** que llaman a `m_ttyset`: deja `ISIG`. Quien reciba datos
+  binarios del servidor (`m_bitget`) debe quitarlo (ver `tests/trans.c`).
+- **libgcc es de 68020**: las comparaciones de coma flotante llevan `bsr.l` (bus error en
+  `ico`). Los clientes enlazan `ql/rt/softdf.c` antes que libgcc.
+- **16 bits** (`-w` lo calla): `time()`, `popen()` y `crypt()` sin declarar devuelven `int`;
+  `%d` con un `long` descoloca el resto (`m_bitld` con `B_SIZESERV`, en `mgr.h`); `500<<10`
+  desborda. Los clientes se compilan ya con los prototipos de las cabeceras.
+- **Señales**: `signal` de Minix solo vale una vez y stdio se queda con error tras `EINTR`:
+  `qlclient.c` lo arregla para los clientes. `setitimer` es un proceso aparte
+  (`/usr/mgr/itimer`): un `fork` sin `exec` obligaría a copiar la memoria en cada cambio.
+- **pty**: cerrar el esclavo cuenta como colgar; no se puede abrir y cerrar "para probar"
+  (`hpmgr`). `ioctl` nuevos `TIOCSTOP`/`TIOCSTART` para `tcflow` (`ify`).
+- **`/dev/vdu`** lo pueden abrir a la vez el servidor y un cliente (`screendump`, `snap`,
+  `mgrmag`): el cliente ve `gfx=1` y no cambia el modo.
+
+## 18. Salvapantallas y bloqueo (2026-12-28)
+
+- `saver()` en `qlcopyright.c`: las estrellas de `copyright.c`, con 40 en vez de 256, sin globo
+  ni avisos. Unos 13 cuadros por segundo en sQLux con `SPEED` 2. Suma unos 2 KB al servidor.
+- **Bloqueo**: menú del fondo, `quit`, `lock screen`. Termina con la contraseña de `/etc/passwd`
+  y Return (si falla, las estrellas giran al revés); sin contraseña, con una tecla o el ratón.
+- **Automático**: `MGRSAVER=N`, tras N minutos sin ratón ni teclado; apagado si no se define.
+  No pide contraseña. La tecla que lo termina se descarta.
+- Mientras dura, el servidor no lee las ventanas: los programas que escriben esperan.
+- `save_screen()` (`do_button.c`) guarda las ventanas y libera después esa memoria; la que no
+  quepa se borra y recibe `EVENT_REDRAW`.
+- `VAR=x exec orden` no pasa la variable en el `sh` de Minix: hay que usar `export`.
+- `rand()` da 15 bits en Minix, sin negativos: las estrellas salían en un solo cuadrante.
+  Corregido también en `mgrlock`.

@@ -42,7 +42,9 @@ char **argv;
    char mask1;					/* to mask last byte */
    int speed=0;					/* set speed to 9600 baud */
    int clean();
+#ifndef QLMINIX
    char *sprintf();
+#endif
    FILE *input, *popen();			/* for rotate filter */
 
    if (argc>1 && strcmp(argv[1],"-r")==0)

@@ -22,6 +22,15 @@ if [ -d ../mgr/usr/font ]; then
 	for f in apeaus-8x8 sail6x8 tiny4x7 vga-rom-8x8 cp850-8x8 is8859-1-8x8 apeaus-8x14; do cp ../mgr/usr/font/$f $DEST/mgr/font/ 2>/dev/null || true; done
 	cp ../mgr/usr/icon/* $DEST/mgr/icon/ 2>/dev/null || true
 	cp mgr/COPYRIGHT $DEST/mgr/
+	cp -r ../mgr/usr/icon/mclock $DEST/mgr/icon/
+	python3 tools/mgrscale.py ../mgr/usr/icon/mgrbd $DEST/mgr/icon/mgrbd 14 9	# mgrbd: 35x26 squares in 512x256
+	mkdir -p $DEST/games/lib/mgrbd $DEST/spool/mail
+	cp ../mgr/src/src/clients/portable/xbd/xbdlev0* ../mgr/src/src/clients/portable/xbd/default $DEST/games/lib/mgrbd/
+	: > $DEST/games/lib/mgrbd/scores
+	for f in bury cursor font loadfont shape showfont square; do cp ../mgr/src/src/clients/portable/sh/$f $DEST/bin/; chmod 755 $DEST/bin/$f; done
+	cp ../mgr/src/src/clients/portable/mgrplot/plot.ex $DEST/mgr/
+	[ ! -d build/mgr/client ] || cp -r build/mgr/client/. $DEST/mgr/	# itimer (setitimer of the clients) and tests/
+	for f in mgr.big memprobe; do [ ! -f build/mgr/$f ] || cp build/mgr/$f $DEST/mgr/; done	# see build_mgr.sh
 	cp ../mgr/usr/menus/*.menu $DEST/mgr/menus/ 2>/dev/null || true
 fi
 # BSD games (build_games.sh): /usr/games, data files in /usr/games/lib

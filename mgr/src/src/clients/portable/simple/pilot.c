@@ -150,7 +150,11 @@ char **argv;
 	m_func(B_COPY);
 	file_no = get_file(argv,reverse,file_no,argc);
 	while(m_gets(line) && !feof(m_termin)) {
+#ifdef QLMINIX
+		signal(SIGALRM,SIG_IGN);	/* there is no sigblock() */
+#else
 		int sig = sigblock(sigmask(SIGALRM));
+#endif
 		c = *line;
 		switch(c) {
 		case 'P':   /* goto page */
@@ -203,7 +207,11 @@ char **argv;
 			break;
 		}
 	m_flush();
+#ifdef QLMINIX
+	signal(SIGALRM,timer);
+#else
 	sigsetmask(sig);
+#endif
 	}
 	cleanup();
 	return -1;	/* for lint */

@@ -63,6 +63,10 @@ static struct timeval set_poll_save;
 static char *mouse_dev = MOUSE_DEV;
 static int mouse_dev_given = 0;
 static char *mouse_type = NULL;
+#ifdef QLMINIX
+static long saver_time = 0;		/* screen saver after so many seconds without input (MGRSAVER, in minutes) */
+static long last_input;
+#endif
 BITMAP *pattern=&def_pattern;
 #ifdef MOVIE
 char *log_command=NULL;		/* process to pipe logging info to */
@@ -481,6 +485,11 @@ int main(argc,argv) int argc; char **argv;
    SETMOUSEICON(DEFAULT_MOUSE_CURSOR);
    MOUSE_ON(screen,mousex,mousey);
    /*}}}  */
+#ifdef QLMINIX
+   if (getenv("MGRSAVER")) saver_time = atoi(getenv("MGRSAVER")) * 60L;
+   if (saver_time < 0) saver_time = 0;
+   last_input = time((time_t *) 0);
+#endif
    /* main polling loop */
 
    while(1) {
@@ -520,6 +529,25 @@ int main(argc,argv) int argc; char **argv;
       }
       else
 	 poll_time = NULL;
+#ifdef QLMINIX
+      if (saver_time) {
+	 if (time((time_t *) 0) - last_input >= saver_time) {
+	    MOUSE_OFF(screen,mousex,mousey);
+	    cursor_off();
+	    if (active) ACTIVE_OFF();
+	    save_screen("");
+	    if (active) ACTIVE_ON();
+	    cursor_on();
+	    MOUSE_ON(screen,mousex,mousey);
+	    last_input = time((time_t *) 0);
+	    continue;
+	    }
+	 if (poll_time == NULL) {	/* wake up to look at the clock */
+	    set_poll.tv_sec = 5; set_poll.tv_usec = 0;
+	    poll_time = &set_poll;
+	    }
+	 }
+#endif
       if (select(FD_SETSIZE,&reads,0,0,poll_time) <0) {
 #ifdef DEBUG
          dbgprintf('l',(stderr,"select failed %ld->%ld\r\n",
@@ -531,6 +559,11 @@ int main(argc,argv) int argc; char **argv;
          continue;
          }
       dbgprintf('l',(stderr,"reads=0x%lx\r\n",(unsigned long)HD(reads)));
+
+#ifdef QLMINIX
+      if (saver_time && (FD_ISSET( mouse, &reads) || FD_ISSET( 0, &reads)))
+	 last_input = time((time_t *) 0);
+#endif
 
       /* process mouse */
 

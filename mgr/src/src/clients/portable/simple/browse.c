@@ -242,7 +242,7 @@ int main(argc,argv) int argc; char *argv[];
    first = ++argv;
    argc--;
 
-   icons = (struct icon_pos *)malloc( argc * sizeof( struct icon_pos));
+   icons = (struct icon_pos *)malloc( (argc+1) * sizeof( struct icon_pos));
    if(! icons) {
       fprintf(stderr,"browse: not enough memory to browse %d icons\n",argc);
       exit(1);

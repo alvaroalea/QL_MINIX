@@ -11,7 +11,7 @@
 /*}}}  */
 /*{{{  #defines*/
 #define POLL 30
-#define MAILBOX "/var/spool/mail"
+#define MAILBOX "/usr/spool/mail"
 /*}}}  */
 
 /*{{{  variables*/

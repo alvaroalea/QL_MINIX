@@ -22,10 +22,11 @@ static void tick_nop(int sig) { }
 
 void ql_sleep_ticks(int n)
 {
-	signal(SIGALRM, tick_nop);	/* Minix 1.5 resets a handler to the default when it has run */
+	void (*old)() = signal(SIGALRM, tick_nop);	/* Minix 1.5 resets a handler to the default when it has run */
 	if (n < 1) n = 1;
 	if (n > 0x7FFF) n = 0x7FFF;
 	alarm(0x8000U | (unsigned) n);
+	if (old != SIG_DFL && old != tick_nop) signal(SIGALRM, old);	/* a client with its own alarm */
 }
 
 void usleep(unsigned long us)

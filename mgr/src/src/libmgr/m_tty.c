@@ -17,7 +17,11 @@ int m_ttyset(void)
   m_flush();
   code=tcgetattr(fileno(m_termout),&tty_save[tty_cnt]);
   buff=tty_save[tty_cnt];
+#ifdef QLMINIX
+  buff.c_lflag=ISIG;	/* DEL still stops a client; mclock gets its events as SIGQUIT */
+#else
   buff.c_lflag=0;
+#endif
   buff.c_oflag=0;
   buff.c_iflag=0;
   buff.c_cc[VTIME]=0;

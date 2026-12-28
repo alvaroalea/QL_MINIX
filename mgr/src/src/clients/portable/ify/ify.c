@@ -135,6 +135,7 @@ void makemenu (void);
 void clickon (int, int, char *);
 void openwindows (char *);
 int  find_spot ();
+static int in_win();
 int  get_whatsat (int, int, char *, int *, int *);
 void print (char *);
 
@@ -755,7 +756,6 @@ find_spot(wide, high, coords, count, newx, newy)
                                        (credit where credit is due dept.)*/
 {
     register int c, intersection, x, y, nexty;
-    static int in_win();
     
     dprintf(stderr,"found %d windows\n", count);
     
@@ -842,7 +842,7 @@ getwid()
 
 /* ==================== build the menu ==================== */
 
-#define MAXITEMS (500)
+#define MAXITEMS (40)
 #define MAXTEXTLEN (80)
 #define MAXEVENTLEN (30)
 

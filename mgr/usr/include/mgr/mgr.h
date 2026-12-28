@@ -152,15 +152,15 @@
 	m_bitcld(w,h,x,y,1,size)
 
 #define m_bitcld(w,h,x,y,depth,size) \
-	(fprintf(m_termout,"%c%d,%d,%d,%d,%d,%d%c",\
-	m_escchar,w,h,x,y,depth,size,E_BITLOAD),m_flush())
+	(fprintf(m_termout,"%c%d,%d,%d,%d,%d,%ld%c",\
+	m_escchar,w,h,x,y,depth,(long)(size),E_BITLOAD),m_flush())
 
 #define m_bitldto(w,h,x,y,to,size) \
 	m_bitcldto(w,h,x,y,1,to,size)
 
 #define m_bitcldto(w,h,x,y,depth,to,size) \
-	(fprintf(m_termout,"%c%d,%d,%d,%d,%d,%d,%d%c",\
-	m_escchar,w,h,x,y,depth,to,size,E_BITLOAD),m_flush())
+	(fprintf(m_termout,"%c%d,%d,%d,%d,%d,%d,%ld%c",\
+	m_escchar,w,h,x,y,depth,to,(long)(size),E_BITLOAD),m_flush())
 
 #define m_bitdestroy(n) \
 	(fprintf(m_termout,"%c%d%c",\

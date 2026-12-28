@@ -88,7 +88,16 @@ char **argv;
    while ((c=getc(m_termin)) != 'q') {
      switch(c) {
         case '[':				/* button down */
+#ifdef QLMINIX				/* its fscanf reads one character ahead: it would wait for the button up */
+           {
+           char b[32];
+           for (n=0; n<31 && (c=getc(m_termin))!=']'; n++) b[n]=c;
+           b[n]='\0';
+           sscanf(b,"%d %d",&x,&y);
+           }
+#else
            fscanf(m_termin,"%d %d]",&x,&y);
+#endif
            n=x*MAX/1000+1;
            fprintf(stderr,"got %d %d selecting %d ",x,y,n);
            sprintf(foo,"at %d,%d",x,y);

@@ -77,7 +77,7 @@ int main(int argc, char *argv[])
   char *bigbuf;
   char *cp;
   int bit;
-  int i;
+  unsigned int i;
   int line;
   
   /* Input head */
@@ -143,7 +143,7 @@ int main(int argc, char *argv[])
 	{
 	  for (bit = 0; bit < f_wide; bit++) /* pixels */
 	    {
-	      putchar (*(bigbuf+i*f_wide+line*bpl+bit));
+	      putchar (*(bigbuf+i*f_wide+(long)line*bpl+bit));
 	    }
 	  putchar ('\n');
 	}

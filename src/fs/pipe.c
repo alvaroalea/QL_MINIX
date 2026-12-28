@@ -253,7 +253,20 @@ PUBLIC int do_unpause()
 	/* Tell kernel whether R or W. Mode is from current call, not open. */
 		mess.COUNT = (rfp->fp_fd & BYTE) == READ ? R_BIT : W_BIT;
 		mess.m_type = CANCEL;
+#if (MACHINE == QL)
+	/* /dev/tty (rw_dev2) is the terminal of fp, which here is MM: without
+	 * this the CANCEL went to another device and the terminal kept the
+	 * request of a process that could be dead already. */
+		{
+		struct fproc *sfp = fp;
+
+		fp = rfp;
 		(*dmap[(dev >> MAJOR) & BYTE].dmap_rw)(task, &mess);
+		fp = sfp;
+		}
+#else
+		(*dmap[(dev >> MAJOR) & BYTE].dmap_rw)(task, &mess);
+#endif
 	}
 	rfp->fp_suspended = NOT_SUSPENDED;
 	reply(proc_nr, EINTR);	/* signal interrupted call */

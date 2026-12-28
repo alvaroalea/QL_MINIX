@@ -12,6 +12,7 @@ char op_invert[16] = { 15, 7, 11, 3, 13, 5, 9, 1, 14, 6, 10, 2, 12, 4, 8, 0 };
 
 static struct qldev dev;
 static int dev_open;
+static int shared;	/* the screen belongs to another program (MGR): only look and draw */
 
 static long field(s, key)
 char *s, *key;
@@ -60,6 +61,7 @@ DATA *bit_initscreen(char *name, int *width, int *height, unsigned char *depth, 
 	close(fd);
 	return (DATA *) 0;
   }
+  shared = field(info, "gfx=") == 1;
   dev.planes = 3;
   if ((e = getenv("MGRPLANES")) != NULL) {
 	if (strcmp(e, "g") == 0) dev.planes = 1;
@@ -75,12 +77,12 @@ DATA *bit_initscreen(char *name, int *width, int *height, unsigned char *depth, 
 
 void bit_grafscreen(void)
 {
-  if (dev_open) write(dev.fd, "graphics", 8);
+  if (dev_open && !shared) write(dev.fd, "graphics", 8);
 }
 
 void bit_textscreen(void)
 {
-  if (dev_open) write(dev.fd, "text", 4);
+  if (dev_open && !shared) write(dev.fd, "text", 4);
 }
 
 /* free the display: the console comes back when /dev/vdu is closed */

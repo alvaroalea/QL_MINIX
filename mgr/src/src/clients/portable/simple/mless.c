@@ -2,6 +2,7 @@
  * mless - run the less pager in a new mgr window
  */
 
+#include <signal.h>
 #include <sys/types.h>
 #include <stdio.h>
 #include <string.h>
@@ -115,6 +116,18 @@ char *argv[];
 #endif
   }
 
+#ifdef QLMINIX
+  /* more ends when the last page is shown, and the window would go with it */
+  if( is_mgr_term() && (i = fork()) != 0) {
+    char c;
+
+    if( i > 0)  wait( (int *) 0);
+    signal( SIGINT, SIG_DFL);
+    write( 1, "(end: press RETURN)", 19);
+    read( 0, &c, 1);
+    return( 0);
+  }
+#endif
   execvp( "less", argv);
   execvp( "more", argv);
   die( "cannot exec the pager program.");

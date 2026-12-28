@@ -1,0 +1,27 @@
+mgrclients, bounce, grid, hilbert, cycle, walk, mgreyes, ak_eyes, grav, stringart, ico, mphoon, clock, clock2, clock3, mclock, mgrsclock, mgrbd
+mgrclients - programs for MGR windows: demos, clocks, a game
+
+  See also mgr, mgrtools (windows, menus, fonts, mail) and
+  mgricons (icons, bitmaps, drawing).
+  They run in a window of MGR; DEL (CTRL+right) ends them.
+  "Right" is button 1 of the mouse.  "Middle" is button 2, the
+  menu of the program: with a two button mouse press both.
+
+  Demos
+    bounce [-s]            grid [DX DY]
+    hilbert                walk [-d DELAY] [-s]
+    grav [-s]              stringart
+    cycle [-sSPEED] [-r] ICON...
+    mgreyes                eyes that follow the mouse
+    ak_eyes                the same, another version
+    ico [-obj NAME] [-objhelp] [-sleep N]
+                           a polyhedron that bounces
+    mphoon                 the moon today (takes 25 seconds)
+  Clocks
+    clock [-b] [-s] [-fFONT]       digital
+    clock2 [-c]   clock3 [-c]      analog
+    mclock                         with a mouse
+    mgrsclock MM:SS                sand clock
+  Game
+    mgrbd   Boulder Dash.  ? = help, h j k l = left down up
+            right.  Levels and scores: /usr/games/lib/mgrbd

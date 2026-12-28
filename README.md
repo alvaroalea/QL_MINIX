@@ -52,11 +52,20 @@ mgrstart -s /etc/mgrrc6         # one 85x30 window with the 6x8 font (TERM=mgr85
 ```
 
 Every window starts `/bin/login` (set `MGRSHELL=/bin/sh` to skip it, or use `shell` in the startup file); `login` keeps the `TERM` it receives, so it stays `mgr`. `mgrstart` switches the text console off (`/dev/vdu`) and restores it when
-MGR exits. Left button: system menu on the background / raise a window;
-right button: window menu (`new window`, `redraw`, `quit`...). Inside a
-window `TERM=mgr` (see `/etc/termcap`), so `vi`/`elvis` work. Clients such as
-`bounce`, `grid`, `hilbert`, `cycle`, `walk`, `show`, `rotate`, `zoom`, `mgreyes`, `grav`, `oclose` and `stringart` use `libmgr` from
-inside a window. Test programs: `blitbench` (drawing speed), `test_bitblit`,
+MGR exits. Left button: system menu on the background (`new window`, `redraw`, `quit`) / raise a
+window; right button: the button of the program in the window; middle button: the menu
+of the program (with a two-button mouse such as QIMI, press **both buttons at once**).
+DEL (CTRL+right) ends a client. Inside a window `TERM=mgr` (see `/etc/termcap`), so
+`vi`/`elvis` work.
+
+Nearly all the original clients that make sense on a QL are included, about 80: demos
+(`mgreyes`, `hilbert`, `ico`, `mphoon`...), clocks, icon and bitmap browsers and editors
+(`browse`, `pilot`, `zoom`, `mgrsketch`), screen capture (`screendump`, `snap`, `mgrmag`),
+window tools (`mnew`, `mvi`, `mless`, `ify`, `close`), mail icons, font and image converters,
+printer filters and the game `mgrbd`. See `man mgrclients`, `man mgrtools` and
+`man mgricons`; the ones left out and why are in section 17 of `mgr/MGR4QL_MINIX.md`.
+
+Test programs: `blitbench` (drawing speed), `test_bitblit`,
 `ptytest`, `mousetest`, `vdutest`. Timing tests need `SPEED = 1.0` (as in
 `minixmgr.ini`); use `SPEED = 0` for quick functional tests.
 
@@ -79,6 +88,7 @@ mgrstart                          # QIMI
 mgrstart -M qimsi                 # QIMSI (options of mgr go after mgrstart)
 mgrstart -M thor -s /etc/mgrrc2
 MGRMOUSE=qimsi mgrstart           # the same through the environment (-M wins)
+MGRSAVER=10 mgrstart              # screen saver (stars) after 10 idle minutes
 mgrstart -M mousesystems3         # serial mouse on ser1
 mgrstart -M mousesystems3 -m /dev/tty2
 ```

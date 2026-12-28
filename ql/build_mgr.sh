@@ -26,7 +26,7 @@ echo 'char version[] = "MGR for Minix/QL";' > $G/version.h
 
 # 2. compile
 CF="-std=gnu89 -U__STDC__ -D_POSIX_SOURCE -D_MINIX -DQLMINIX -m68000 -mshort -ffreestanding -include sys/types.h -fno-pic -fno-ivopts -fno-tree-slsr -fno-tree-scev-cprop -fno-store-merging -fno-expensive-optimizations -fno-tree-ch -mstrict-align -O1 -w -nostdinc -D__FreeBSD__ -include qlcompat.h -I mgr/compat -I../src/include -I$M/libbitblit/ql -I$U/include -I$G -I$M/mgr"
-MGRFLAGS="-DVI -DKILL -DMOUSE=1 -DTERMNAME=\"mgr\" -DFONTDIR=\"/usr/mgr/font\" -DICONDIR=\"/usr/mgr/icon\" -DSCREEN_DEV=\"/dev/vdu\" -DMOUSE_DEV=\"/dev/mouse\""
+MGRFLAGS="-DEMUMIDMSBUT -DVI -DKILL -DMOUSE=1 -DTERMNAME=\"mgr\" -DFONTDIR=\"/usr/mgr/font\" -DICONDIR=\"/usr/mgr/icon\" -DSCREEN_DEV=\"/dev/vdu\" -DMOUSE_DEV=\"/dev/mouse\""
 objs=; bad=0
 for f in $M/mgr/*.c $G/icon_server.c; do
   b=$(basename $f .c)
@@ -35,7 +35,16 @@ for f in $M/mgr/*.c $G/icon_server.c; do
 done
 [ $bad -gt 0 ] && { echo "$bad files failed"; [ $KEEP = 1 ] || exit 1; }
 [ $bad -gt 0 ] && exit 1
-python3 tools/mkexe.py build/bin/mgr -s ${MGRHEAP:-0xC000} build/lib/crtso.o $objs build/mgr/libbitblit.a build/mgr/libmgrcompat.a build/lib/libc.a $LG || exit 1
+# The heap keeps the picture of every window that is covered (up to 16 KB each) and the bitmaps of
+# the clients.  It can not grow (no MMU), so there are two servers that differ only in its size, and mgrstart
+# takes the big one if memprobe, a program that does nothing but needs PROBE bytes, can be run.
+HEAP=${MGRHEAP:-0x10000}; BIGHEAP=${MGRBIGHEAP:-0x30000}; PROBE=0x90000
+LK="build/lib/crtso.o $objs build/mgr/libbitblit.a build/mgr/libmgrcompat.a build/lib/libc.a $LG"
+python3 tools/mkexe.py build/bin/mgr -s $HEAP $LK || exit 1
+python3 tools/mkexe.py build/mgr/mgr.big -s $BIGHEAP $LK || exit 1
+echo 'main() { return 0; }' > $O/memprobe.c
+tools/mcc $CF -c $O/memprobe.c -o $O/memprobe.o || exit 1
+python3 tools/mkexe.py build/mgr/memprobe -s $PROBE build/lib/crtso.o $O/memprobe.o build/lib/libc.a $LG || exit 1
 echo "build_mgr: ok ($(stat -c %s build/bin/mgr) bytes)"
 tools/mcc $CF -c mgr/compat/mgrstart.c -o $O/mgrstart.o || exit 1
 python3 tools/mkexe.py build/bin/mgrstart build/lib/crtso.o $O/mgrstart.o build/mgr/libmgrcompat.a build/lib/libc.a $LG || exit 1

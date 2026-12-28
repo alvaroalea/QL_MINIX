@@ -1,0 +1,37 @@
+mgricons, show, rotate, zoom, browse, pilot, mgrview, screendump, snap, mgrmag, squeeze, unsqueeze, mgrplot, mgrsketch, pbmrawtomgr, pgmrawtomgr, ppmrawtomgr, bdftomgr, mgrfont2vga, vgafont2mgr, text2font, font2text, fontinfo, epsfilter, tjfilter, hp_raster, lasergrafix
+mgricons - commands for MGR: icons, bitmaps, drawing, printing
+
+  "Right" is button 1 of the mouse, "middle" is button 2 (with
+  a two button mouse, both buttons at the same time).
+
+  See and edit
+    show [-r] [X Y] <FILE       a bitmap in the window
+    browse [-r] FILE...         icons; right: name, middle: menu
+    pilot [-r] FILE...          bitmaps larger than the window
+    mgrview [-s FILE|-o FILE]   see bitmaps
+    zoom ICON...                icon editor
+    mgrplot [FILE]              Unix plot files, for example
+                                /usr/mgr/plot.ex
+    mgrsketch                   drawing, with a middle menu
+  Take from the screen
+    screendump [-o FILE]        the whole screen
+    snap FILE                   sweep with the right button,
+                                middle menu: file, print...
+    mgrmag [FILE]               magnify what is swept
+  Convert (standard input to standard output)
+    rotate  squeeze  unsqueeze
+    pbmrawtomgr  pgmrawtomgr  ppmrawtomgr
+                                from raw PBM, PGM and PPM
+    bdftomgr [+CxL] NAME <F.bdf
+                                X11 font to file NAME-WxH
+    font2text  text2font        a font as text, to edit it
+    vgafont2mgr  mgrfont2vga    fonts of a PC
+    fontinfo FILE               size of a font
+  Print, for example: epsfilter <s.mgr | lpr
+    epsfilter                   Epson
+    tjfilter                    HP ThinkJet
+    hp_raster                   HP LaserJet
+    lasergrafix                 Lasergrafix
+
+  /usr/mgr/icon/* is too long for a command:
+  do cd /usr/mgr/icon first, and then browse *

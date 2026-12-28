@@ -1134,14 +1134,32 @@ int c, alt;
  * fills the system keyboard queue (sysvar SV_KEYQ, $4C).  We take the codes
  * out of it directly, so input does not depend on which QDOS window has the
  * focus.  Queue header: +4 end, +8 next in, +12 next out, +16 first byte. */
-static long myq[8 + 64];	/* private keyboard queue (long aligned) */
+#define SD_END	0x68		/* size of the window definition of a console channel */
+#define SD_XINC	0x26		/* in it: the size of the cursor (2 words), */
+#define SD_SCRB	0x32		/* the screen address */
+#define SD_CURF	0x43		/* and the state of the cursor */
+static long qwin[SD_END / 4 + 8 + 64];	/* window definition + private keyboard queue */
+#define myq	(&qwin[SD_END / 4])
 
 PRIVATE void kbd_takeq()
 {
   /* Point SV_KEYQ at a queue of our own: the IPC keyboard driver inserts
-   * the keys there while the BASIC console keeps reading the old one. */
+   * the keys there while the BASIC console keeps reading the old one.
+   * For QDOS a keyboard queue is always the end of a console channel: to flash
+   * the cursor, and to go to the next queue when CTRL-C is typed, it looks at the
+   * window definition just in front of the queue and follows its link.  So there
+   * is one here, 0 by 0 pixels, so that there is no room to draw its cursor.  But
+   * the cursor is on: BASIC, that goes on reading its line, takes the queue back
+   * if the current one has none (and it left a red cursor on the screen).  The
+   * window is not at the start of a screen (or Minerva would switch to it), and
+   * the queue is linked to itself.  The code that changes the queue is also set to
+   * one that no key gives: CTRL-C is a key for Minix. */
   unsigned char *q = (unsigned char *) myq;
-  *(long *) (q + 0) = 0;
+  *(long *) (q - SD_END + SD_XINC) = 0x0006000AL;
+  *(q - SD_END + SD_CURF) = 0xFF;
+  *(short *) (q - SD_END + SD_SCRB + 2) = 1;
+  *(short *) 0x28092L = 0x0100;			/* SV_CQCH */
+  *(long *) (q + 0) = (long) q;
   *(long *) (q + 4) = (long) (q + 16 + 128);
   *(long *) (q + 8) = (long) (q + 16);
   *(long *) (q + 12) = (long) (q + 16);

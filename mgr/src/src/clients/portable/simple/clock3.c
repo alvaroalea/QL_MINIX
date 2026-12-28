@@ -19,11 +19,11 @@ static char	RCSid_[] = "$Source: /tmp/mgrsrc/demo/misc/RCS/clock2.c,v $$Revision
 #define OLDMGRBITOPS
 #include <mgr/mgr.h>
 
-#define OFFSET		(500<<10)		/* shift points to 1st quad */
+#define OFFSET		(500L<<10)		/* shift points to 1st quad */
 
 /* sin, cos tables: 0-360 deg. in 6 deg. increments (scaled to +/- 1024) */
 
-int int_sin[] = {
+long int_sin[] = {
 	 0, 107, 212, 316, 416, 512,
 	 601, 685, 760, 828, 886, 935,
 	 973, 1001, 1018, 1023, 1018, 1001,
@@ -37,7 +37,7 @@ int int_sin[] = {
 	 0 };
 
 
-int int_cos[] = {
+long int_cos[] = {
 	 1023, 1018, 1001, 973, 935, 886,
 	 828, 760, 685, 601, 511, 416,
 	 316, 212, 107, 0, -107, -212,
@@ -220,10 +220,10 @@ int theta;			/* angle (in 160th of a circle) */
    register int i;
 
    for(i=0;i<n;i++) {
-      m_line((X(i)*int_cos[theta]+Y(i)*int_sin[theta] + OFFSET)>>10,
-           (X(i)*int_sin[theta]-Y(i)*int_cos[theta] + OFFSET)>>10,
-           (X(i+1)*int_cos[theta]+Y(i+1)*int_sin[theta] + OFFSET)>>10,
-           (X(i+1)*int_sin[theta]-Y(i+1)*int_cos[theta] + OFFSET)>>10);
+      m_line((int)((X(i)*int_cos[theta]+Y(i)*int_sin[theta] + OFFSET)>>10),
+           (int)((X(i)*int_sin[theta]-Y(i)*int_cos[theta] + OFFSET)>>10),
+           (int)((X(i+1)*int_cos[theta]+Y(i+1)*int_sin[theta] + OFFSET)>>10),
+           (int)((X(i+1)*int_sin[theta]-Y(i+1)*int_cos[theta] + OFFSET)>>10));
            }
    }
 

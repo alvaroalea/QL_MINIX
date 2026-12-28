@@ -15,6 +15,8 @@ static char	RCSid_[] = "$Source: /tmp/mgrsrc/demo/misc/RCS/close.c,v $$Revision:
 #include <mgr/mgr.h>
 #include <signal.h>
 
+static int clean(), goto_spot(), in_win(), sigalrm(), m_setid(), usage(), setupwindow();
+
 static int debug = 0;			/* for debugging */
 
 static int wide, high, xmax, ymax, depth, border;	/* global mgr state info */
@@ -42,8 +44,6 @@ char **argv;
    char text[MAXLINE];			/* text for icon */
    char moving[MAXLINE];		/* text for icon while moving */
    int font;
-   int clean();
-   int sigalrm();
    char *getenv();
 
    ckmgrterm( *argv );
@@ -159,7 +159,7 @@ int
 goto_spot(wide, high)
 int wide,high;					/* minimum spot size */
    {
-   struct window_data	coords[1000];	/* present window coords. go here */
+   struct window_data	coords[100];	/* present window coords. go here */
    register int		c,
 			count,
 			intersection,

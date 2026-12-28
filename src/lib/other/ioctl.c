@@ -62,6 +62,8 @@ struct sgttyb *argp;
  * We should just pop argp into the message for low-level interpretation.
  */
 
+     case TIOCSTOP:
+     case TIOCSTART:
      case TIOCFLUSH:
 	_M.TTY_FLAGS = (int /* kludge */) argp;
 	return callx(FS, IOCTL);

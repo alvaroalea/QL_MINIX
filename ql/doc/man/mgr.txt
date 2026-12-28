@@ -24,10 +24,20 @@ mgr, mgrstart - MGR window system on the QL screen
   Examples: /etc/mgrrc (one 60x24 window), /etc/mgrrc2 (two windows),
   /etc/mgrrc6 (85x30 with the 6x8 font; use TERM=mgr85).
   Mouse: left = system menu on the background / raise a window,
-  right = window menu (new window, redraw, quit...).
+  right = the button of the programs, middle = the menu of the
+  program in the window (with a two button mouse such as QIMI,
+  press both buttons at the same time).
   Windows have TERM=mgr (see /etc/termcap), so vi and elvis work.
   Environment: MGRPLANES=g|r|gr  planes drawn (default gr),
   MGRQUIT=1  exit when the last window is closed.
-  Clients (libmgr): bounce grid hilbert cycle walk show rotate zoom mgreyes grav
-  oclose stringart (all run in the emulator; zoom was not tried with a real icon file).
+  Screen saver: hold the left button on the background, "quit",
+  "lock screen": stars until the password of the user is typed (with
+  RETURN; any key or the mouse if there is no password).
+  MGRSAVER=N  stars after N minutes without mouse or keyboard; any
+  key or the mouse ends them.  Programs that write wait meanwhile.
+  Example: MGRSAVER=10 mgrstart   (before "exec mgrstart" the
+  variable has to be exported: MGRSAVER=10; export MGRSAVER)
+  Programs for the windows: man mgrclients, mgrtools, mgricons.
+  With enough memory mgrstart runs /usr/mgr/mgr.big, that has room
+  for more windows and bitmaps; else /usr/bin/mgr.
   See mgr/MGR4QL_MINIX.md in the source tree.

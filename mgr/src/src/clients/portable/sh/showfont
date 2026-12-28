@@ -47,7 +47,7 @@ read charwide charhigh curnum curname
 
 trap '
 #	len=`expr length ${curname}`
-	len=`length ${curname}`
+	len=`expr "${curname}" : ".*"`
 	echo "${ESC}${curnum},${len}F${curname}"
 	echo "${ESC}${curnum}F"
 	stty echo
@@ -115,7 +115,7 @@ done
 for file 
 do
 #	len=`expr length ${file}`
-	len=`length ${file}`
+	len=`expr "${file}" : ".*"`
 	echo "${ESC}${curnum},${len}F${file}"
 	echo "${ESC}0F(font ${file})${ESC}${curnum}F
 ${string}

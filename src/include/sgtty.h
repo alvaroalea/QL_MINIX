@@ -50,6 +50,8 @@ struct tchars {
 #define TIOCSETP (('t'<<8) | 9)
 #define TIOCGETC (('t'<<8) | 18)
 #define TIOCSETC (('t'<<8) | 17)
+#define TIOCSTOP  (('t'<<8) | 111)	/* stop output, like CTRL-S (QL) */
+#define TIOCSTART (('t'<<8) | 110)	/* resume it, like CTRL-Q (QL) */
 #define TIOCFLUSH (('t'<<8) | 16)
 #define FIONREAD (('f'<<8) | 127)	/* QL: bytes that can be read without waiting (ttys, ptys, /dev/mouse) */
 

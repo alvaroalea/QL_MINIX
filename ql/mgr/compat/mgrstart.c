@@ -10,7 +10,10 @@
  *   request  (server -> spawner): short len; then len bytes: tty\0 prog\0 arg1\0 ... \0\0
  *   reply    (spawner -> server): long pid (< 0: failure)
  *
- * usage: mgrstart [mgr arguments]        (server /usr/bin/mgr; -s /etc/mgrrc is added unless -s or -x is given)
+ * There are two servers: /usr/mgr/mgr.big, with a big heap (more and bigger windows), is used
+ * when there is memory for it and for the programs: when /usr/mgr/memprobe can be run.
+ *
+ * usage: mgrstart [mgr arguments]        (server /usr/bin/mgr or mgr.big; -s /etc/mgrrc is added unless -s or -x is given)
  */
 #include <sys/types.h>
 #include <fcntl.h>
@@ -126,11 +129,25 @@ static void spawner(rq, rp) int rq, rp;
 	_exit(0);
 }
 
+/* Is there a lot of memory? */
+static int roomy()
+{
+	int pid, st = -1;
+
+	if ((pid = fork()) == 0) {
+		execl("/usr/mgr/memprobe", "memprobe", (char *) 0);
+		_exit(1);
+	}
+	if (pid < 0) return 0;
+	while (wait(&st) != pid) ;
+	return st == 0;
+}
+
 int main(argc, argv) int argc; char **argv;
 {
 	int rq[2], rp[2];
 	char **av, env[32];
-	static char *envp;
+	int big = roomy();
 
 	if (pipe(rq) < 0 || pipe(rp) < 0) { perror("mgrstart: pipe"); exit(1); }
 	switch (fork()) {
@@ -160,6 +177,7 @@ int main(argc, argv) int argc; char **argv;
 			av = def;
 		}
 	}
+	if (big) execv("/usr/mgr/mgr.big", av);
 	execv("/usr/bin/mgr", av);
 	perror("mgrstart: /usr/bin/mgr");
 	return 1;

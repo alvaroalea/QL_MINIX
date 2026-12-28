@@ -20,7 +20,7 @@
 #define MSG_READING	"\freading mail ...\r"
 #define MSG_CHECKING	"\rChecking for new mail..."
 
-#define MAILF		"/var/spool/mail"	/* spool file */
+#define MAILF		"/usr/spool/mail"	/* spool file */
 #define MAIL		"mail"			/* name of mail command */
 #define POLL		60			/* polling interval */
 #define XPOS		240			/* x start of mail window */
@@ -80,12 +80,14 @@ struct icon mbox_zip = {"mbox_zip",1,0,0,0};
 void clean(), update(), download_icon(), usage(), set_icon(), do_menu();
 int do_mail();
 
+#ifndef QLMINIX
 extern int fprintf( FILE *_stream, const char *_format, ...);
 extern int fflush( FILE *_stream);
 extern size_t fread( void *_ptr, size_t _size, size_t _nmemb, FILE *_stream);
 extern size_t fwrite( const void *_ptr, size_t _size, size_t _nmemb, FILE *_stream);
 extern int fclose( FILE *_stream);
 extern int system( const char *_string);
+#endif
 
 void
 main(argc,argv)

@@ -110,6 +110,53 @@ void redraw(void)
       }
    }
 /*}}}  */
+#ifdef QLMINIX
+/* Stars on the screen until the password is typed, or anything if it is empty.  The pictures of
+ * the windows are only kept meanwhile (memory is scarce); a window that does not fit in the memory
+ * is cleared and told to redraw. */
+void save_screen(char *password)
+    {
+    register WINDOW *win;
+    int x, y, n;
+    long had = 0;			/* windows that had a picture before */
+
+    for( n = 0, win = active; win != 0; win = W(next), n++)
+	if( W(flags)&W_ACTIVE) {
+	    if( W(save) != 0 || n > 31) had |= 1L << (n & 31);
+	    save_win( win);
+	    }
+
+    saver( screen, password, mouse);
+
+    erase_win( screen);
+    if( active)
+	for( win = ACTIVE(prev); ; win = W(prev)) {
+	    if( W(save) != 0)
+		restore_win( win);
+	    else {
+		CLEAR( W(border),BIT_CLR);
+		border( win,BORDER_THIN);
+		do_event( EVENT_REDRAW,win,E_MAIN);
+		}
+	    if( win == active) break;
+	    }
+    for( n = 0, win = active; win != 0 && n < 32; win = W(next), n++)
+	if( W(flags)&W_ACTIVE && !(had & 1L << n) && W(save) != 0) {
+	    bit_destroy( W(save));
+	    W(save) = 0;
+	    }
+
+    /* flush and ignore intervening mouse events */
+    while( mouse_count() > 0)
+	(void) mouse_get( mouse, &x, &y);
+    }
+
+static void lock_screen(void) {
+    struct passwd *pwd = getpwuid( getuid());
+
+    save_screen( pwd? pwd->pw_passwd: "");
+}
+#else
 static void lock_screen(void) {
     WINDOW *win;
     struct passwd *pwd = getpwuid( getuid());
@@ -136,6 +183,7 @@ static void lock_screen(void) {
 	(void) mouse_get( mouse, &x, &y);
     }
 }
+#endif
 /*{{{  quit -- quit with confirm*/
 void quit(void)
    {

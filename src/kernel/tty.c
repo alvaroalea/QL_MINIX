@@ -775,6 +775,19 @@ message *m_ptr;			/* pointer to message sent to task */
 	rs_use((int)(tp - tty_struct));	/* select() waits for input with this */
 	flags = (long) tty_nread(tp);
 	break;
+
+     case TIOCSTOP:
+	/* As if CTRL-S had been typed (tcflow of the MGR clients). */
+	tp->tty_inhibited = STOPPED;
+	break;
+
+     case TIOCSTART:
+	if (tp->tty_inhibited == STOPPED) {
+		tp->tty_inhibited = RUNNING;
+		(*tp->tty_devstart)(tp);	/* resume output */
+		if (IS_PTY(tp)) interrupt(TTY);	/* wake the master side */
+	}
+	break;
 #endif
 
      case TIOCFLUSH:

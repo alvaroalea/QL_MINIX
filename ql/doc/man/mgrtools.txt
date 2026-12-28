@@ -1,0 +1,47 @@
+mgrtools, mnew, mvi, mless, close, oclose, shape, square, bury, resetwin, startup, window_print, mgrmode, setname, ify, menu, set_termcap, ismgrterm, nonmgrterm, set_console, font, loadfont, showfont, mgrshowfont, cursor, mgrcut, mgrmail, mgrbiff, iconmail, hpmgr, mgrlock
+mgrtools - commands for MGR: windows, menus, fonts, mail
+
+  "Right" is button 1 of the mouse, "middle" is button 2 (with
+  a two button mouse, both buttons at the same time).
+
+  Windows
+    mnew [-x N] [-y N] [-w N] [-h N] [-f FONT] [CMD]
+                       CMD in a new window, until it ends
+    mvi FILE           vi with a menu
+    mless FILE...      more in a new window
+    close [MESSAGE [FONT]]
+                       make it an icon; a click opens it again
+    oclose [MESSAGE]   the old version of close
+    shape COLS LINES   change the size
+    square  bury  resetwin
+    setname NAME       give the window a name
+    ify                close and open the windows with a name
+    startup            print a startup file (for mgr -s) of
+                       the windows there are now
+    mgrmode [setmode|clearmode] MODE...
+                       without arguments, list of the modes
+    window_print       print the window that is clicked
+    set_console        this window gets the console messages
+  Menus and environment
+    menu [-lN] [-sN] [-fFONT] [-dCHAR] FILE...
+                       menu of the middle button; examples in
+                       /usr/mgr/menus
+    set_termcap        print TERMCAP for this window size
+    ismgrterm          exit status 0 in an MGR window
+    nonmgrterm         exit status 0 outside
+  Fonts
+    font N             loadfont [-c] FILE N
+    showfont [-c] FILE
+    mgrshowfont FILE...
+    cursor n|b|u|l|r|i     shape of the cursor
+  Text (mgrcut is the cut of MGR; Minix has another cut)
+    mgrcut [CMD]       give what is cut with the mouse to CMD
+                       (default: add it to the file cut.out)
+  Mail (in /usr/spool/mail/$USER)
+    mgrbiff [FILE]     icon that tells about new mail
+    mgrmail  iconmail  the same, and they start the mail command
+  Other
+    hpmgr              HP 2621 terminal with a shell
+    mgrlock            outside MGR: stars on the screen until
+                       the password of the user is typed (only
+                       RETURN if there is none)

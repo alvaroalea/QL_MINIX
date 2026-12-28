@@ -58,7 +58,9 @@ static const unsigned long int Endian = 0x12345678;
 #define MAGIC "noohpm\n"
 
 /* Global functions */
+#ifndef QLMINIX
 extern char  *malloc();
+#endif
 extern double jtime(), phase();
 #ifdef OSK
 extern double atan2();
@@ -276,7 +278,7 @@ char *bits;
 
   for(i = 0; i < h; i++) {
 #ifndef VIAFILE
-    m_bitld(w, 1, 0, i, B_SIZESERV(w,1,1));
+    m_bitld(w, 1, 0, (int) i, B_SIZESERV(w,1,1));
 #endif
     for(bp = bits + i * wbytes, lbp = bp + wbytes; bp < lbp; bp++) {
       tmp = *bp;

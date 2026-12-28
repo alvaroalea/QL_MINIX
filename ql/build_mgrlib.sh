@@ -26,7 +26,8 @@ python3 tools/mkexe.py build/bin/blitbench build/lib/crtso.o $O/blitbench.o buil
 tools/mcc $CF -c mgr/compat/select.c -o $O/select.o || exit 1
 tools/mcc $CF -c mgr/compat/qlcompat.c -o $O/qlcompat.o || exit 1
 tools/mcc $CF -c mgr/compat/qltermios.c -o $O/qltermios.o || exit 1
-rm -f build/mgr/libmgrcompat.a; m68k-linux-gnu-ar rcs build/mgr/libmgrcompat.a $O/select.o $O/qlcompat.o $O/qltermios.o
+tools/mcc $CF -c mgr/compat/qlclient.c -o $O/qlclient.o || exit 1
+rm -f build/mgr/libmgrcompat.a; m68k-linux-gnu-ar rcs build/mgr/libmgrcompat.a $O/qlclient.o $O/select.o $O/qlcompat.o $O/qltermios.o
 tools/mcc $CF -c test/ptytest.c -o $O/ptytest.o || exit 1
 python3 tools/mkexe.py build/bin/ptytest build/lib/crtso.o $O/ptytest.o build/mgr/libmgrcompat.a build/lib/libc.a $LG || exit 1
 echo "build_mgrlib: ok"

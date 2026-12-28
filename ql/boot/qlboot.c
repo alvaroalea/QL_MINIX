@@ -33,6 +33,11 @@ static int fmset[NR_FM];
 static unsigned int rootdev = DEV_FM0;
 static unsigned int ramsize;		/* KB */
 
+int _mt_susjb(long job, short frames, char *flag);
+int _sd_clear(long chan, short timeout);
+#define mt_susjb _mt_susjb
+#define sd_clear _sd_clear
+
 extern char *_sys_var;		/* system variables (C runtime, from MT.INF) */
 
 /* Replaces _envsetup of the C runtime, which runs before main and copies the Toolkit II
@@ -56,6 +61,53 @@ void _envsetup(char *env)
 static unsigned long be32(const unsigned char *p)
 {
 	return ((unsigned long)p[0] << 24) | ((unsigned long)p[1] << 16) | (p[2] << 8) | p[3];
+}
+
+#define SV_KEYQ		0x4C		/* current keyboard queue */
+#define SD_END		0x68		/* window definition of a console channel */
+#define SD_XINC		0x26		/* size of the cursor: 2 words */
+#define SD_SCRB		0x32
+#define SD_CURF		0x43
+
+/* The loader and Minix use the whole screen */
+struct {				/* WINDOWDEF_t of <qdos.h> */
+	unsigned char border_colour, border_width, paper, ink;
+	unsigned short width, height, x_origin, y_origin;
+} _condetails = { 0, 0, 0, 7, 512, 256, 0, 0 };
+
+/* The cursor of the BASIC window flashes while its keyboard queue is the current one,
+ * and it stayed on the screen of Minix.  Make current an empty queue whose window has
+ * no size, so the cursor is never drawn; undone if Minix does not start.  The cursor must
+ * be there (SD_CURF not 0), because BASIC, which reads its line again and again, takes the
+ * queue back if the current one has none. */
+static unsigned long qwin[SD_END / 4 + 4 + 4], oldq;
+
+static void hide_cursor(void)
+{
+	unsigned char *q = (unsigned char *)qwin + SD_END;
+
+	((unsigned short *)qwin)[SD_SCRB / 2 + 1] = 1;	/* not the start of a screen */
+	*(unsigned long *)((char *)qwin + SD_XINC) = 0x0006000AUL;
+	((unsigned char *)qwin)[SD_CURF] = 0xFF;	/* there is a cursor, not drawn now */
+	((unsigned long *)q)[0] = (unsigned long)q;	/* next queue */
+	((unsigned long *)q)[1] = (unsigned long)(q + 32);
+	((unsigned long *)q)[2] = ((unsigned long *)q)[3] = (unsigned long)(q + 16);
+	oldq = *(volatile unsigned long *)(_sys_var + SV_KEYQ);
+	*(volatile unsigned long *)(_sys_var + SV_KEYQ) = (unsigned long)q;
+}
+
+/* BASIC goes back to its input after the EXEC and puts its cursor there: wait for it */
+static void wait_basic(void)
+{
+	int i;
+
+	for (i = 0; i < 25 && ((volatile unsigned char *)oldq)[SD_CURF - SD_END] == 0; i++)
+		mt_susjb(-1, 2, (char *)0);
+}
+
+static void show_cursor(void)
+{
+	*(volatile unsigned long *)(_sys_var + SV_KEYQ) = oldq;
 }
 
 #define IN_RAM(p)	((p) > sv && (p) < ramt)
@@ -184,7 +236,7 @@ static void rechp(unsigned long base)
 		: "d1", "d2", "d3", "a1", "a2", "a3", "memory", "cc");
 }
 
-int main(void)
+static int load(void)
 {
 	static const char *prefix[] = { "flp1_", "win1_", "sdc1_", "flp2_", "win2_", "mdv1_", 0 };
 	char name[48];
@@ -194,7 +246,6 @@ int main(void)
 	FILE *f = 0;
 	int k;
 
-	printf("Minix/QL loader\n");
 	if (parse_args() < 0) return 1;
 	if (imgname) {			/* explicit image name */
 		strcpy(name, imgname);
@@ -276,4 +327,18 @@ int main(void)
 		__asm__ volatile("jmp (a0)" : : "a"(a0), "d"(d1), "d"(d2));
 	}
 	return 0;
+}
+
+int main(void)
+{
+	int r;
+
+	hide_cursor();
+	wait_basic();
+	sd_clear(fgetchid(stdout), -1);
+	printf("Minix/QL loader\n");
+	fflush(stdout);
+	r = load();			/* it only comes back if something is wrong */
+	show_cursor();
+	return r;
 }

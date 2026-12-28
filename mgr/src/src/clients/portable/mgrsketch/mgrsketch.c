@@ -11,6 +11,7 @@
 #include <stdlib.h>
 #include <signal.h>
 #include <string.h>
+#include <unistd.h>
 
 /* default window dimensions */
 #define X0 0
@@ -113,7 +114,7 @@ main()
 	m_func(BIT_SET);
 	m_bitwriteto(0,0,PSIZE,PSIZE,PAINT);		/* paint bitblit */
 	fname[0] = '\0';
-	strcpy(fpwd,getenv("PWD"));
+	if (getcwd(fpwd,sizeof(fpwd)) == NULL) strcpy(fpwd,".");
 
 /* go into loop and await events and menu entries */
 	while (1) {

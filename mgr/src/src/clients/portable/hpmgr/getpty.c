@@ -123,7 +123,7 @@ int getpty(char **cmd)
 		if (fcc)
 			FD_SET(rem, &obits);
 		else
-			FD_SET(1, &ibits);
+			FD_SET(0, &ibits);
 		if (pcc >= 0)
 			if (pcc)
 				FD_SET(1, &obits);
@@ -204,8 +204,12 @@ getapty()
     if ((pty_fd=open(line,O_RDWR))>=0)
     {
       line[5] = 't';
+#ifdef QLMINIX
+      return(pty_fd);	/* closing the slave would hang up the pty */
+#else
       if ((tty_fd=open(line,O_RDWR))>=0) { close(tty_fd); return(pty_fd); }
       else close(pty_fd);
+#endif
     }
   }
   return(-1);

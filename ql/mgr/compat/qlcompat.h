@@ -39,4 +39,24 @@ int fchmod(int, int);
 int fchown(int, int, int);
 int putenv(char *);
 int setvbuf(FILE *, char *, int, size_t);
+/* only for the clients (build_mgrclients.sh): BSD behaviour, see qlclient.c */
+#ifdef QLCLIENT
+#include <unistd.h>
+void (*ql_signal())();
+int ql_getc(FILE *);
+char *ql_fgets(char *, int, FILE *);
+char *getwd(char *);
+FILE *popen();		/* not in the headers: as int functions the pointers are cut to 16 bits */
+char *crypt(), *getpass();
+long random();
+#define signal ql_signal
+#define fgets ql_fgets
+#undef getc
+#undef getchar
+#define getc(f) ql_getc(f)
+#define getchar() ql_getc(stdin)
+#ifndef SIGCHLD
+#define SIGCHLD 17	/* does not exist: ql_signal ignores it */
+#endif
+#endif
 #endif
