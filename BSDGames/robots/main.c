@@ -199,7 +199,10 @@ void
 quit(dummy)
 	int dummy __attribute__((__unused__));
 {
+	move(Y_SIZE - 1, 0);	/* leave the prompt of the shell below the field */
+	refresh();
 	endwin();
+	putchar('\n');
 	exit(0);
 	/* NOTREACHED */
 }
@@ -218,6 +221,7 @@ another()
 		return TRUE;
 #endif
 
+	flush_in();
 	if (query("Another game?")) {
 		if (Full_clear) {
 			for (y = 1; y <= Num_scores; y++) {

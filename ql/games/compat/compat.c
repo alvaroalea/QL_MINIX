@@ -48,15 +48,27 @@ int vprintf(const char *fmt, void *ap) { return vfprintf(stdout, fmt, ap); }
 int setregid(int r, int e) { return 0; }
 int setreuid(int r, int e) { return 0; }
 
-/* Minix has sleep() (whole seconds) and no finer timer: sub-second delays busy-wait on CPU ticks (50 Hz on the QL) */
+/* Minix has sleep() (whole seconds) and a finer timer only in the QL port (usleep below; 50 Hz) */
 #include <sys/times.h>
 #define QL_HZ 50
 /* times() returns nothing useful in Minix 1.5 (0): use the process' own CPU ticks, which advance while it spins */
 static long ticks() { struct tms t; times(&t); return (long) t.tms_utime + (long) t.tms_stime; }
+/* alarm(0x8000 | n) sleeps n clock ticks (src/mm/signal.c); a loop on ticks() may never end: the time
+ * spent in the calls belongs to FS, not to the process.  SIGALRM needs a handler, or it would kill us. */
+#include <signal.h>
+static void tick_nop(int sig) { }
 int usleep(unsigned long us)
 {
-	long end = ticks() + (long) ((us * QL_HZ + 999999UL) / 1000000UL);
-	while (ticks() < end) ;
+	long n = (long) ((us * QL_HZ + 999999UL) / 1000000UL);
+	void (*old)() = signal(SIGALRM, tick_nop);	/* back to the default when it has run */
+
+	while (n > 0) {
+		int k = n > 0x7FFF ? 0x7FFF : (int) n;
+		signal(SIGALRM, tick_nop);
+		alarm(0x8000U | (unsigned) k);
+		n -= k;
+	}
+	signal(SIGALRM, old);
 	return 0;
 }
 

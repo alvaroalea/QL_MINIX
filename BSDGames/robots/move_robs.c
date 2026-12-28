@@ -134,7 +134,7 @@ add_score(add)
 {
 	Score += add;
 	move(Y_SCORE, X_SCORE);
-	printw("%d", Score);
+	printw("%ld", (long) Score);
 }
 
 /*

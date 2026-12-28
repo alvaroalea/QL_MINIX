@@ -171,9 +171,9 @@ score(score_wfd)
 		move((scp - Top) + 2, 15);
 		if (!done_show && scp->s_uid == uid && scp->s_score == Score)
 			standout();
-		printw("%5ld %5d %-8.8s %-9.9s %5d",
-		    (long)(scp - Top) + 1, scp->s_score, scp->s_name,
-		    scp->s_auto ? "(autobot)" : "", scp->s_level);
+		printw("%5ld %5ld %-8.8s %-9.9s %5ld",
+		    (long)(scp - Top) + 1, (long) scp->s_score, scp->s_name,
+		    scp->s_auto ? "(autobot)" : "", (long) scp->s_level);
 		if (!done_show && scp->s_uid == uid && scp->s_score == Score) {
 			standend();
 			done_show = TRUE;
@@ -208,7 +208,9 @@ int
 cmp_sc(s1, s2)
 	const void *s1, *s2;
 {
-	return ((const SCORE *)s2)->s_score - ((const SCORE *)s1)->s_score;
+	u_int32_t a = ((const SCORE *)s1)->s_score, b = ((const SCORE *)s2)->s_score;
+
+	return a < b ? 1 : a > b ? -1 : 0;	/* the difference may not fit in an int */
 }
 
 /*
@@ -233,7 +235,7 @@ show_score()
 	    " ", "Level");
 	for (scp = Top; scp < &Top[MAXSCORES]; scp++)
 		if (scp->s_score > 0)
-			printf("%5d %5d %-8.8s %-9.9s %5d\n",
-			    inf++, scp->s_score, scp->s_name,
-			    scp->s_auto ? "(autobot)" :  "", scp->s_level);
+			printf("%5d %5ld %-8.8s %-9.9s %5ld\n",
+			    inf++, (long) scp->s_score, scp->s_name,
+			    scp->s_auto ? "(autobot)" :  "", (long) scp->s_level);
 }

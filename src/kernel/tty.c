@@ -793,6 +793,12 @@ message *m_ptr;			/* pointer to message sent to task */
      case TIOCFLUSH:
 	/* quick hack for kermit */
 	tty_buf_count(tty_driver_buf) = 0;	/* accumulation count set to 0 */
+#if (MACHINE == QL)
+	tp->tty_intail = tp->tty_inhead;	/* and what is already queued */
+	tp->tty_incount = 0;
+	tp->tty_lfct = 0;
+	tp->tty_escaped = NOT_ESCAPED;
+#endif
 	break;
 
      default:

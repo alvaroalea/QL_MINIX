@@ -42,7 +42,8 @@ __RCSID("$NetBSD: query.c,v 1.6 2003/08/07 09:37:37 agc Exp $");
 
 /*
  * query:
- *	Ask a question and get a yes or no answer.  Default is "no".
+ *	Ask a question and get a yes or no answer.  Other keys are ignored:
+ *	a move typed too late is not an answer.
  */
 int
 query(prompt)
@@ -56,7 +57,10 @@ query(prompt)
 	addstr(prompt);
 	clrtoeol();
 	refresh();
-	retval = ((c = getchar()) == 'y' || c == 'Y');
+	do
+		c = getchar();
+	while (c != EOF && strchr("yYnN\033", c) == NULL);
+	retval = (c == 'y' || c == 'Y');
 	move(Y_PROMPT, X_PROMPT);
 	clrtoeol();
 	move(y, x);

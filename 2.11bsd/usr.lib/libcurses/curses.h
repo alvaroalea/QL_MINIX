@@ -148,8 +148,11 @@ int	__void__;
 #define nocbreak() (_tty.sg_flags &= ~CBREAK,_rawmode=FALSE,stty(_tty_ch,&_tty))
 #define crmode() cbreak()	/* backwards compatability */
 #define nocrmode() nocbreak()	/* backwards compatability */
-#define echo()	 (_tty.sg_flags |= ECHO, _echoit = TRUE, stty(_tty_ch, &_tty))
-#define noecho() (_tty.sg_flags &= ~ECHO, _echoit = FALSE, stty(_tty_ch, &_tty))
+/* QL Minix: <termios.h> has another ECHO, and a program that includes it after this file would
+ * change the wrong bit; this is the one of <sgtty.h> */
+#define _SG_ECHO 0000010
+#define echo()	 (_tty.sg_flags |= _SG_ECHO, _echoit = TRUE, stty(_tty_ch, &_tty))
+#define noecho() (_tty.sg_flags &= ~_SG_ECHO, _echoit = FALSE, stty(_tty_ch, &_tty))
 #define nl()	 (_tty.sg_flags |= CRMOD,_pfast = _rawmode,stty(_tty_ch, &_tty))
 #define nonl()	 (_tty.sg_flags &= ~CRMOD, _pfast = TRUE, stty(_tty_ch, &_tty))
 #define	savetty() ((void) gtty(_tty_ch, &_tty), _res_flg = _tty.sg_flags)
