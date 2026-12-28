@@ -3,6 +3,7 @@
 #include <sys/types.h>
 #include <sys/stat.h>
 #include <errno.h>
+#include <fcntl.h>
 #undef EOF			/* temporary hack */
 #include <signal.h>
 #include <pwd.h>
@@ -62,11 +63,13 @@ int needupdate = 0;		/* need to update mailbox */
 char mailbox[PATHLEN];		/* user's mailbox/maildrop */
 char tempname[PATHLEN] = "/tmp/mailXXXXXX";	/* temporary file */
 FILE *boxfp = NULL;		/* mailbox file */
+off_t boxsize = 0L;		/* size of the mailbox when it was read */
 jmp_buf printjump;		/* for quitting out of letters */
 unsigned oldmask;		/* saved umask() */
 
 int deliver();
 FILE *makerewindable();
+FILE *maketemp();
 int copy();
 void readbox(), printall(), interact(), savelet(), updatebox();
 void printlet(), doshell(), usage();
@@ -188,7 +191,7 @@ char *vec[];
 
   /* If we need to rewind stdin and it isn't rewindable, make a copy */
   if (isatty(0) || (count > 1 && lseek(0, 0L, 0) < 0L)) {
-	mailfp = makerewindable();
+	if (NULL == (mailfp = makerewindable())) return -1;
   } else
 	mailfp = stdin;
 
@@ -279,6 +282,17 @@ trylock:
   return(0 == errs) ? 0 : -1;
 }
 
+/* Create the temporary file, readable only by its owner. It must not exist:
+ * we may be running setuid, and somebody else could have put it there.
+ */
+FILE *maketemp()
+{
+  int fd;
+
+  if ((fd = open(tempname, O_WRONLY | O_CREAT | O_EXCL, 0600)) < 0) return NULL;
+  return fdopen(fd, "w");
+}
+
 /* 'stdin' isn't rewindable. Make a temp file that is.
  * Note that if one wanted to catch SIGINT and write a '~/dead.letter'
  * for interactive mails, this might be the place to do it (though the
@@ -290,8 +304,8 @@ FILE *makerewindable()
   int c;			/* character being copied */
   int state;			/* ".\n" detection state */
 
-  if (NULL == (tempfp = fopen(tempname, "w"))) {
-	fprintf(stderr, "mail: can't create temporary file");
+  if (NULL == (tempfp = maketemp())) {
+	fprintf(stderr, "mail: can't create temporary file\n");
 	return NULL;
   }
 
@@ -435,6 +449,7 @@ void readbox()
 	}
 	current += strlen(linebuf);
   }
+  boxsize = current;
 }
 
 void printall()
@@ -579,12 +594,36 @@ void updatebox()
   char lockname[PATHLEN];	/* maildrop lock */
   int locktries = 0;		/* tries when box is locked */
   struct letter *let;		/* current letter */
+  struct stat stb;		/* for checking the mailbox size */
   int c;
 
   sprintf(lockname, LOCKNAME, whoami());
 
-  if (NULL == (tempfp = fopen(tempname, "w"))) {
+  /* Shut off signals during the update */
+  signal(SIGINT, SIG_IGN);
+  signal(SIGHUP, SIG_IGN);
+  signal(SIGQUIT, SIG_IGN);
+
+  /* Lock the maildrop before copying it, so that nothing can be delivered
+   * between the copy and the rewrite. */
+  if (usedrop) while (link(mailbox, lockname) != 0) {
+		if (++locktries >= LOCKTRIES) {
+			fprintf(stderr, "mail: couldn't lock maildrop for update\n");
+			return;
+		}
+		sleep(LOCKWAIT);
+	}
+
+  /* If it shrank, another mail has rewritten it: our offsets are wrong */
+  if (stat(mailbox, &stb) < 0 || stb.st_size < boxsize) {
+	fprintf(stderr, "mail: mailbox has changed, not updated\n");
+	if (usedrop) unlink(lockname);
+	return;
+  }
+
+  if (NULL == (tempfp = maketemp())) {
 	perror("mail: can't create temporary file");
+	if (usedrop) unlink(lockname);
 	return;
   }
   for (let = firstlet; let != NULL; let = let->next) {
@@ -594,24 +633,17 @@ void updatebox()
 	}
   }
 
+  /* Keep the mail that has arrived since we read the mailbox */
+  fseek(boxfp, boxsize, 0);
+  while ((c = getc(boxfp)) != EOF) putc(c, tempfp);
+
+  fflush(tempfp);
   if (ferror(tempfp) || NULL == (tempfp = freopen(tempname, "r", tempfp))) {
 	perror("mail: temporary file write error");
 	unlink(tempname);
+	if (usedrop) unlink(lockname);
 	return;
   }
-
-  /* Shut off signals during the update */
-  signal(SIGINT, SIG_IGN);
-  signal(SIGHUP, SIG_IGN);
-  signal(SIGQUIT, SIG_IGN);
-
-  if (usedrop) while (link(mailbox, lockname) != 0) {
-		if (++locktries >= LOCKTRIES) {
-			fprintf(stderr, "mail: couldn't lock maildrop for update\n");
-			return;
-		}
-		sleep(LOCKWAIT);
-	}
 
   if (NULL == (boxfp = freopen(mailbox, "w", boxfp))) {
 	perror("mail: couldn't reopen maildrop");
@@ -636,7 +668,7 @@ FILE *tofp;
   int c;
 
   fseek(boxfp, (current = let->location), 0);
-  limit = (NULL != let->next) ? let->next->location : -1;
+  limit = (NULL != let->next) ? let->next->location : boxsize;
 
   while (current != limit && (c = getc(boxfp)) != EOF) {
 	putc(c, tofp);
