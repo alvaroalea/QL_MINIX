@@ -21,6 +21,7 @@ if [ -d ../mgr/usr/font ]; then
 	mkdir -p $DEST/mgr/font $DEST/mgr/icon $DEST/mgr/menus
 	for f in apeaus-8x8 sail6x8 tiny4x7 vga-rom-8x8 cp850-8x8 is8859-1-8x8 apeaus-8x14; do cp ../mgr/usr/font/$f $DEST/mgr/font/ 2>/dev/null || true; done
 	cp ../mgr/usr/icon/* $DEST/mgr/icon/ 2>/dev/null || true
+	cp mgr/COPYRIGHT $DEST/mgr/
 	cp ../mgr/usr/menus/*.menu $DEST/mgr/menus/ 2>/dev/null || true
 fi
 # BSD games (build_games.sh): /usr/games, data files in /usr/games/lib

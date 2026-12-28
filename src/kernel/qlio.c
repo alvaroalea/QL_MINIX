@@ -51,6 +51,7 @@ extern int vducur();			/* qlvdu.c */
 #define MS_QIMSI	   1	/* minor: QIMSI PS/2 interface in the ROM port (polled) */
 #define MS_THOR		   2	/* minor: CST Thor mouse port, MC6821 PIA (interrupts) */
 extern long mlink[];
+extern char ql_qimi;		/* mouserr: /dev/mouse is in use */
 extern unsigned short ql_mhead, ql_mtail;
 extern unsigned char ql_mring[];
 extern int mouserr(), thorerr();
@@ -668,7 +669,10 @@ register message *mp;
  * (no interrupt server, no hardware access) and share the ring.
  * QIMI and Thor: the first access links an external interrupt server
  * (mouserr / thorerr in qlmpx.s) with MT.LXINT; it puts the steps in a ring;
- * the last close removes it.  QIMSI: its PS/2 packets are read from the
+ * the last close removes the one of the Thor.  The QIMI cannot be told to stop: after
+ * the first acknowledge every step interrupts until it is acknowledged, and
+ * QDOS does not do it, so without a server the machine would hang.  Its server
+ * is linked before the first acknowledge and stays for ever.  QIMSI: its PS/2 packets are read from the
  * registers in the ROM port when the mouse is read or polled (qimsi_poll).
  * Reads give packets of 3 bytes like a Mouse Systems
  * mouse:  0x80 | (left up ? 4 : 0) | (right up ? 1 : 0) | 2 (middle, always up),
@@ -683,7 +687,9 @@ register message *mp;
 #define TH_CTL		(*(volatile unsigned char *) 0xFE044L)	/* PIA A: control */
 PRIVATE int mouse_on;		/* the mouse is active */
 PRIVATE int mouse_type;		/* MS_xxx, valid while mouse_on */
-PRIVATE int mouse_irq;		/* the interrupt server is linked */
+PRIVATE int thor_irq;		/* the interrupt server of the Thor is linked */
+PRIVATE int qimi_irq;		/* that of the QIMI is linked (it stays so) */
+PRIVATE long qmlink[2];		/* its link block (mlink: the Thor) */
 PRIVATE int mouse_btn;		/* button state reported by the last packet */
 PRIVATE unsigned char qs_pk[4];	/* QIMSI: packet being received */
 PRIVATE int qs_n;		/* bytes of it */
@@ -691,9 +697,10 @@ PRIVATE int qs_btn;		/* QIMSI: buttons of the last packet */
 
 PRIVATE void mouse_off()
 {
-  if (mouse_irq) qd_rxint((long) mlink);
   if (mouse_on && mouse_type == MS_THOR) TH_CTL = 0;	/* no more interrupts */
-  mouse_irq = 0;
+  if (thor_irq) qd_rxint((long) mlink);
+  thor_irq = 0;
+  ql_qimi = 0;			/* mouserr only acknowledges */
   mouse_on = 0;
 }
 
@@ -757,24 +764,27 @@ int minor;
   if (!mouse_on) {
 	mouse_type = minor;
 	ql_mhead = ql_mtail = 0;
-	mlink[0] = 0;
-	mlink[1] = (long) (minor == MS_THOR ? thorerr : mouserr);
 	qs_n = qs_btn = 0;
 	if (minor == MS_QIMSI) {
 		while (QS_STATUS & 1) (void) QS_UNLOCK;	/* drop old bytes */
+	} else if (minor == MS_THOR) {
+		mlink[0] = 0;
+		mlink[1] = (long) thorerr;
+		TH_CTL = 0;			/* select DDRA: all inputs */
+		TH_DATA = 0;
+		if (qd_lxint((long) mlink) != 0) return(EIO);
+		thor_irq = 1;
+		TH_CTL = 0x0F;			/* data register, CA1/CA2 pulses interrupt */
+		(void) TH_DATA;			/* clear flags */
 	} else {
-		if (minor == MS_THOR) {
-			TH_CTL = 0;		/* select DDRA: all inputs */
-			TH_DATA = 0;
-			TH_CTL = 0x0F;		/* data register, CA1/CA2 pulses interrupt */
-			(void) TH_DATA;		/* clear flags */
-		} else
-			(void) *(volatile char *) 0x1BFBEL;	/* acknowledge: the QIMI raises no interrupt before the first access */
-		if (qd_lxint((long) mlink) != 0) {
-			if (minor == MS_THOR) TH_CTL = 0;
-			return(EIO);
+		if (!qimi_irq) {
+			qmlink[0] = 0;
+			qmlink[1] = (long) mouserr;
+			if (qd_lxint((long) qmlink) != 0) return(EIO);
+			qimi_irq = 1;
 		}
-		mouse_irq = 1;
+		ql_qimi = 1;
+		(void) *(volatile char *) 0x1BFBEL;	/* the first acknowledge enables the interrupts */
 	}
 	mouse_on = 1;
 	mouse_btn = mouse_buttons();

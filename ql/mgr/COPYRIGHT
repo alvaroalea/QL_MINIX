@@ -1,0 +1,19 @@
+MGR window manager
+
+Copyright (c) 1987-1991 Bellcore
+All Rights Reserved
+Permission is granted to copy or use this program, EXCEPT
+that it may not be sold for profit, the copyright notice
+must be reproduced on copies, and credit should be given to
+Bellcore where it is due.
+BELLCORE MAKES NO WARRANTY AND ACCEPTS NO LIABILITY FOR THIS
+PROGRAM.
+
+MGR was written by Stephen Uhler and others.  This is a port
+to Minix 1.5 on the Sinclair QL, under the same conditions.
+The start-up screen shows the notice as text in place of the
+original pictures.
+
+Some parts have their own notices, kept in their source
+files (Jef Poskanzer, Craig Leres, Oliver Laumann, Guido
+Muesch and others).

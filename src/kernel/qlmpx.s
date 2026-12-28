@@ -20,7 +20,7 @@ savsr		= 68
 
 	.text
 	.globl	ql_start, k5, pollrt, pstub
-	.globl	mouserr, thorerr, mlink, ql_mring, ql_mhead, ql_mtail
+	.globl	mouserr, thorerr, mlink, ql_qimi, ql_mring, ql_mhead, ql_mtail
 	.globl	lock, unlock, restore, reboot, sizes
 
 | ---------------------------------------------------------------------------
@@ -208,6 +208,8 @@ mouserr:
 	move.b	0x1bfbc,d0		| movement
 	move.b	0x1bf9c,d1		| buttons, 0 = pressed
 	tst.b	0x1bfbe			| acknowledge, enables the next interrupt
+	tst.b	ql_qimi			| nobody uses it: forget the step
+	beq	mo_ret
 	moveq	#0,d2			| dx
 	btst	#2,d0
 	beq	mo1
@@ -428,7 +430,7 @@ exhang:	bra	exhang
 	.data
 sizes:	.word	0x526F,0,0,0,0,0,0,0	| patched by the image packer
 	.even
-mlink:		.long	0,0		| QDOS external interrupt link block (mouserr)
+mlink:		.long	0,0		| QDOS external interrupt link block (thorerr)
 pollink:	.long	0,0		| QDOS poll list link block: next, routine
 uttbl:	.space	32		| MT.TRAPV table: exception vectors 3..9 (+31) ...
 uttab:	.space	44		| ... then TRAP #5..#15
@@ -443,6 +445,7 @@ uttab:	.space	44		| ... then TRAP #5..#15
 	.comm	ql_mhead,2
 	.comm	ql_mtail,2
 	.comm	ql_mlast,2
+	.comm	ql_qimi,2
 	.comm	ql_base_clicks,2
 	.comm	ql_memtop_clicks,2
 	.bss
