@@ -1,0 +1,8 @@
+'BL:NAME','BL:X','BL:Y','NAME','PRICE','MATERIAL','NOTE','CODE'
+'PART',     20.0000,     20.0000,'Mirrored','7','Steel','preset','X1'
+'PART',     30.0000,      5.0000,'Mirrored','7','Steel','preset','X1'
+'PART',     34.0000,      3.0000,'Mirrored','7','Steel','preset','X1'
+'PART',     10.0000,     10.0000,'Big nut','1.75','Steel','preset','B-2'
+'PART',     20.0000,     10.0000,'Screw M6','','Steel','preset','C4'
+'PART',      5.0000,     22.0000,'Screw M6','','Steel','preset','X1'
+'PART2',      5.0000,      5.0000,'Lib','1','2','preset','4'

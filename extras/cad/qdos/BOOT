@@ -1,0 +1,9 @@
+100 REMark CAD for the Sinclair QL
+110 PRINT "Loading GSX Layer..."
+120 a=RESPR(16384):LBYTES flp1_GSX_rext,a:CALL a
+130 REMark The mouse: MOUSE_QIMSI, MOUSE_QIMI, MOUSE_THOR, MOUSE_ICE or MOUSE_OFF
+140 PRINT "Loading Mouse Driver..."
+150 MOUSE_QIMSI
+160 PRINT "Loading ACad..."
+170 EXEC_W flp1_CAD_exe
+180 MODE 4

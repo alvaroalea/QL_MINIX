@@ -1,0 +1,7 @@
+PART       1     20.00Mirrored      7.00
+PART       2     30.00Mirrored      7.00
+PART       3     34.00Mirrored      7.00
+PART       4     10.00Big nut       1.75
+PART       5     20.00Screw M6      0.00
+PART       6      5.00Screw M6      0.00
+PART2      7      5.00Lib           1.00
