@@ -2,14 +2,10 @@
 # Build MGR's client library (libmgr.a) and some clients for Minix/QL: build/mgr/libmgr.a, build/bin/<clients>.
 # usage: build_mgrclients.sh      (run build_mgrlib.sh first: libmgrcompat.a, libbitblit.a)
 cd "$(dirname "$0")"
-M=../mgr/src/src
-U=../mgr/usr
+. ./mgrflags.sh
 O=build/mgr/obj_cli
 mkdir -p $O build/bin
-LG=$(m68k-linux-gnu-gcc -m68000 -mshort -print-libgcc-file-name)
-CF="-std=gnu89 -D_POSIX_SOURCE -D_MINIX -DQLMINIX -DQLCLIENT -m68000 -mshort -ffreestanding -include sys/types.h -fno-pic -fno-ivopts -fno-tree-slsr -fno-tree-scev-cprop -fno-store-merging -fno-expensive-optimizations -fno-tree-ch -mstrict-align -O1 -w -nostdinc -D__FreeBSD__ -include qlcompat.h -I mgr/compat -I../src/include -I$M/libbitblit/ql -I$U/include -DHFONTDIR=\"/usr/mgr/hfont\""
 # vfprintf and printf with %e %f %g (ql/lib; linked only into the clients that need vfprintf, the others and the server keep the small Minix doprintf)
-LF="-std=gnu89 -U__STDC__ -D_POSIX_SOURCE -D_MINIX -m68000 -mshort -ffreestanding -fno-pic -fno-ivopts -fno-tree-slsr -fno-tree-scev-cprop -fno-store-merging -fno-expensive-optimizations -fno-tree-ch -mstrict-align -O2 -w -I../src/include"
 for f in vfprintf doprintf fpfmt strtod; do tools/mcc $LF -c lib/$f.c -o $O/lib_$f.o || exit 1; done
 # soft-float for the plain 68000 (libgcc's comparisons are 68020 code: bsr.l), see rt/softdf.c; in a library, only linked if needed
 tools/mcc $LF -c rt/softdf.c -o $O/softdf.o || exit 1

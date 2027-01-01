@@ -15,6 +15,8 @@ for n in ctags ref virecover; do ONLY=$n ./build_dir.sh elvis -n $n | grep -v '^
 ./build_mgr.sh | grep -v '^build_mgr: ok\|^build_mgr: mgrstart ok' && FAIL="$FAIL mgr"
 ./build_mgrlib.sh >/dev/null || FAIL="$FAIL mgrlib"
 ./build_mgrclients.sh | grep ' FAIL' && FAIL="$FAIL mgrclients"
+# the CAD, a program for MGR that has its own project (QL_ACad): see doc/CAD.md
+./build_cad.sh || FAIL="$FAIL cad"
 # test programs (bad and pt are not put in the images, see rootcmds.sh)
 CF="-std=gnu89 -U__STDC__ -D_POSIX_SOURCE -D_MINIX -m68000 -mshort -ffreestanding -fno-pic -fno-ivopts -fno-tree-slsr -fno-tree-scev-cprop -fno-store-merging -fno-expensive-optimizations -fno-tree-ch -mstrict-align -O2 -w -I../src/include"
 LG=$(m68k-linux-gnu-gcc -m68000 -mshort -print-libgcc-file-name)

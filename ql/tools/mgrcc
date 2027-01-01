@@ -1,0 +1,66 @@
+#!/bin/bash
+# Compile and link a program for MGR (Minix/QL).  For programs that live outside this tree, such as
+# the CAD of extras/cad; the options and libraries are the ones of build_mgrclients.sh, which has to be
+# run before (it makes the libraries).
+# usage: mgrcc -o OUT [-s HEAP] [-O OBJDIR] [-math] [-I DIR] [-D NAME[=V]] [-f OPTION] FILE.c|FILE.s|FILE.o...
+#   -s HEAP   bytes for stack + malloc (default 0x3000): a program can not grow later
+#   -O DIR    where the objects go (default: OUT.obj)
+#   -math     also link math.h (sin, sqrt...) and printf/strtod with floating point
+#   FILE.s    Motorola syntax (vasm), also with .sect, .space and .align as c68 writes them.  C names
+#             have "_" there (_xf_pt); GCC has none, so the "_" is taken away.  int is 16 bits,
+#             arguments go in the stack, d2-d7/a2-a6 are kept, and the result is in d0 (double:
+#             d0/d1; pointer: d0 AND a0)
+set -o pipefail
+HERE=$(cd "$(dirname "$0")/.." && pwd)
+die() { echo "mgrcc: $*" >&2; exit 1; }
+need() { [ $# -ge 2 ] || die "$1 needs a value"; }
+OUT=; HEAP=0x3000; OBJ=; MATH=; OPT=(); AOPT=(); SRC=()
+while [ $# -gt 0 ]; do
+	case $1 in
+	-o) need "$@"; OUT=$(realpath -m "$2"); shift;;
+	-s) need "$@"; HEAP=$2; shift;;
+	-O) need "$@"; OBJ=$(realpath -m "$2"); shift;;
+	-math) MATH=1;;
+	-I) need "$@"; d=$(realpath -m "$2"); OPT+=("-I$d"); AOPT+=("-I$d"); shift;;
+	-D) need "$@"; OPT+=("-D$2"); AOPT+=("-D$2"); shift;;
+	-I*) d=$(realpath -m "${1#-I}"); OPT+=("-I$d"); AOPT+=("-I$d");;
+	-D*) OPT+=("$1"); AOPT+=("$1");;
+	-f) need "$@"; OPT+=("$2"); shift;;
+	-*) die "option $1?";;
+	*) [ -f "$1" ] || die "$1: no such file"; SRC+=("$(realpath "$1")");;
+	esac
+	shift
+done
+[ -n "$OUT" ] && [ ${#SRC[@]} -gt 0 ] || { sed -n 2,11p "$0" | sed 's/^# \{0,1\}//'; exit 1; }
+: ${OBJ:=$OUT.obj}
+cd "$HERE" || exit 1
+. ./mgrflags.sh
+LIBS="build/mgr/libmgr.a build/mgr/libbitblit.a build/mgr/libmgrcompat.a build/lib/libc.a build/mgr/libsoftdf.a"
+for l in build/lib/crtso.o $LIBS; do [ -f $l ] || die "$l is missing: run ql/build_usr.sh first"; done
+mkdir -p "$OBJ" "$(dirname "$OUT")" || exit 1
+objs=(); bad=0
+for f in "${SRC[@]}"; do
+	b=$(basename "$f"); o=$OBJ/$b.o		# (x.c and x.s can be together)
+	for p in "${objs[@]}"; do [ "$p" != "$o" ] || die "two files are called $b"; done
+	case $f in
+	*.c) tools/mcc $CF "${OPT[@]}" -c "$f" -o "$o" || { bad=$((bad+1)); continue; };;
+	*.s) sed -E 's/^([[:space:]]+)\.sect[[:space:]]+(\.[a-z]+)/\1section \2/; s/^([[:space:]]+)\.align[[:space:]]+([0-9]+)/\1cnop 0,\2/; s/^([[:space:]]+)\.space[[:space:]]/\1ds.b /' "$f" > "$o.s"
+		grep -oE '^_[A-Za-z0-9_]+' "$f" | sort -u | sed 's/^/\txdef /' >> "$o.s"	# as in c68, they are for all
+		vasmm68k_mot -quiet -Felf -m68000 -no-opt "${AOPT[@]}" "-I$(dirname "$f")" -o "$o" "$o.s" &&
+		m68k-linux-gnu-nm "$o" | awk '$NF ~ /^_./ { print $NF, substr($NF, 2) }' | sort -u > "$o.syms" &&
+		m68k-linux-gnu-objcopy --redefine-syms="$o.syms" "$o" || { bad=$((bad+1)); continue; };;
+	*.o) o=$f;;
+	*) die "$f: not .c, .s or .o";;
+	esac
+	objs+=("$o")
+done
+[ $bad = 0 ] || die "$bad files failed"
+if [ -n "$MATH" ]; then
+	m=build/mgr/obj_cli
+	objs+=($m/lib_math.o $m/lib_vfprintf.o $m/lib_doprintf.o $m/lib_fpfmt.o $m/lib_strtod.o)
+fi
+# mkexe.py hides what ld says: a link is done here first, to see it
+m68k-linux-gnu-ld -T user.ld --defsym BASE=0 -Map "$OBJ/map" -o "$OBJ/a.elf" build/lib/crtso.o "${objs[@]}" $LIBS "$LG" 2> "$OBJ/ld.err" ||
+	{ grep -v ': in function\|RWX' "$OBJ/ld.err" | sort -u | head -40 >&2; die "not linked"; }
+python3 tools/mkexe.py "$OUT" -s $HEAP build/lib/crtso.o "${objs[@]}" $LIBS "$LG" || die "not linked"
+echo "mgrcc: $OUT ($(stat -c %s "$OUT") bytes, heap $((HEAP)))"

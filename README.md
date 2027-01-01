@@ -69,6 +69,13 @@ Test programs: `blitbench` (drawing speed), `test_bitblit`,
 `ptytest`, `mousetest`, `vdutest`. Timing tests need `SPEED = 1.0` (as in
 `minixmgr.ini`); use `SPEED = 0` for quick functional tests.
 
+### CAD
+
+[QL_ACad](https://github.com/alvaroalea/QL_ACad), a 2D CAD with its own project, is integrated as one more program
+for MGR: `ql/build_usr.sh` brings it to `extras/cad` (`git subtree`) and builds it, and `ql/mkwin` puts it in the
+image. **Its part for Minix does not exist yet**; until then the image goes without it. It is developed there, not
+here: see [ql/doc/CAD.md](ql/doc/CAD.md).
+
 ### Choosing the mouse
 
 The kernel has the drivers of the three QL mice, so **the same image works

@@ -33,6 +33,7 @@ if [ -d ../mgr/usr/font ]; then
 	for f in mgr.big memprobe; do [ ! -f build/mgr/$f ] || cp build/mgr/$f $DEST/mgr/; done	# see build_mgr.sh
 	cp ../mgr/usr/menus/*.menu $DEST/mgr/menus/ 2>/dev/null || true
 fi
+[ ! -d build/cad/usr ] || cp -r build/cad/usr/. $DEST/	# the CAD and its files (build_cad.sh)
 # BSD games (build_games.sh): /usr/games, data files in /usr/games/lib
 mkdir -p $DEST/games/lib
 cp build/games/* $DEST/games/ 2>/dev/null || true

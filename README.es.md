@@ -72,6 +72,13 @@ Programas de prueba:
 `vdutest`. Las pruebas de tiempos necesitan `SPEED = 1.0` (como en
 `minixmgr.ini`); usa `SPEED = 0` para pruebas funcionales rápidas.
 
+### CAD
+
+[QL_ACad](https://github.com/alvaroalea/QL_ACad), un CAD 2D con proyecto propio, se integra como un programa
+más de MGR: `ql/build_usr.sh` lo trae a `extras/cad` (`git subtree`) y lo compila, y `ql/mkwin` lo mete en la
+imagen. **Su parte para Minix todavía no existe**; mientras tanto la imagen sale sin él. Se desarrolla allí, no
+aquí: ver [ql/doc/CAD.md](ql/doc/CAD.md).
+
 ### Elegir el ratón
 
 El kernel lleva los controladores de los tres ratones del QL, así que **la misma

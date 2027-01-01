@@ -706,6 +706,7 @@ termina bien).
 | tests `hfont`, `test_rop` | pensados para una pantalla de unos 1000 puntos |
 | script `c_menu` | depende de `awk` y del formato de errores de otro compilador |
 | `Nethack.sh` | no hay Nethack |
+| `calctool` | no venía en la distribución de MGR (el HOWTO lo cita como programa aparte); pendiente, ver `ql/doc/TODO.md` |
 | `bitmaptoc`, `fonttoc` | herramientas de compilación; no se estudiaron para Minix |
 
 ### 17.3 Errores corregidos y trampas

@@ -280,6 +280,19 @@ Known problems / to do:
   `elvis` in visual mode, `more`, `getlf`, most games), serial lines and MGR.
 - `diff` keeps in memory the lines that differ: more than about 200 in a row is "out of memory".
 
+## MGR clients
+
+- [ ] `calctool` (the calculator of Rich Burridge).  The HOWTO of MGR names it, but among the clients
+  "distributed separately": it is not in `mgrsrc` nor in `mgrusr`.  Sources:
+  [2.4, 1990](https://ftp.math.utah.edu/pub/mirrors/www.tuhs.org/Unix_Usenet/comp.sources.misc/1990-January/000985.html)
+  (comp.sources.misc) and [2.4.9](https://sources.debian.org/src/calctool/2.4.9-10/) (Debian), both with a
+  `mgr.c`.  Nothing downloaded nor tried yet.  Before the port:
+  - read its license: Debian has it in `non-free`, and this repository is public.  The one of
+    [SourceForge](https://sourceforge.net/projects/calctool/) is LGPL, but it is the one of Solaris 8: see if it
+    still has `mgr.c`;
+  - see if its window fits in 512x256;
+  - floating point is done by software (`-math` of `tools/mgrcc`).
+
 ## Documentation and repository
 
 - `README.md` now documents the devices, `qlboot` options, `fmap`, `mkdisk.sh`
