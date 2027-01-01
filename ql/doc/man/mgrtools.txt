@@ -1,7 +1,7 @@
 mgrtools, mnew, mvi, mless, close, oclose, shape, square, bury, resetwin, startup, window_print, mgrmode, setname, ify, menu, set_termcap, ismgrterm, nonmgrterm, set_console, font, loadfont, showfont, mgrshowfont, cursor, mgrcut, mgrmail, mgrbiff, iconmail, hpmgr, mgrlock
 mgrtools - commands for MGR: windows, menus, fonts, mail
 
-  "Right" is button 1 of the mouse, "middle" is button 2 (with
+  "Left" is button 1 of the mouse, "middle" is button 2 (with
   a two button mouse, both buttons at the same time).
 
   Windows

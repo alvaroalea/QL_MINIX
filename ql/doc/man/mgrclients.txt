@@ -4,7 +4,7 @@ mgrclients - programs for MGR windows: demos, clocks, a game
   See also mgr, mgrtools (windows, menus, fonts, mail) and
   mgricons (icons, bitmaps, drawing).
   They run in a window of MGR; DEL (CTRL+right) ends them.
-  "Right" is button 1 of the mouse.  "Middle" is button 2, the
+  "Left" is button 1 of the mouse.  "Middle" is button 2, the
   menu of the program: with a two button mouse press both.
 
   Demos

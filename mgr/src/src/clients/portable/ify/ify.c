@@ -123,7 +123,7 @@ int dupkeyokay, hasdupkey();	/* is dupkey available? */
 #define CNULL ((char *) 0)
 
 char usage[] = "\
-While this program's window is active, click on windows with the right\n\
+While this program's window is active, click on windows with the left\n\
 button to open or close.  The middle button's menu lets you quit or choose\n\
 a closed window to open.\n";
 

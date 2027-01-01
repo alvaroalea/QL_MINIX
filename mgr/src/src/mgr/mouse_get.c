@@ -11,7 +11,13 @@
 /*}}}  */
 
 /*{{{  variables*/
+#ifdef QLMINIX
+/* the left button is for the programs and the right one for the menus of MGR (the original has them
+   the other way round: "map 0 1 2 3 4 5 6 7" in the startup file) */
+static int button_map[8] = {0,4,2,6,1,5,3,7};
+#else
 static int button_map[8] = {0,1,2,3,4,5,6,7};
+#endif
 
 
 #ifdef EMUMIDMSBUT

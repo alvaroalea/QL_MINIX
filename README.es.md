@@ -53,9 +53,10 @@ mgrstart -s /etc/mgrrc6         # una ventana de 85x30 con la fuente 6x8 (TERM=m
 ```
 
 Cada ventana arranca `/bin/login` (con `MGRSHELL=/bin/sh` se salta, o con `shell` en el fichero de arranque); `login` conserva el `TERM` que recibe, así que sigue siendo `mgr`. `mgrstart` apaga la consola de texto (`/dev/vdu`) y la restaura cuando MGR
-termina. Botón izquierdo: menú del sistema sobre el fondo (`new window`, `redraw`, `quit`) / traer
-una ventana al frente; botón derecho: el del programa de la ventana; botón central: el menú
-del programa (con un ratón de dos botones, como QIMI, pulsa **los dos a la vez**).
+termina. Botón **derecho**: menú del sistema sobre el fondo (`new window`, `redraw`, `quit`) / traer
+una ventana al frente; botón **izquierdo**: el del programa de la ventana; botón central: el menú
+del programa (con un ratón de dos botones, como QIMI, pulsa **los dos a la vez**). El MGR original
+tiene el izquierdo y el derecho al revés: `map 0 1 2 3 4 5 6 7` en el fichero de arranque.
 DEL (CTRL+derecha) termina un cliente. Dentro de una ventana `TERM=mgr` (ver
 `/etc/termcap`), así que `vi`/`elvis` funcionan.
 
@@ -76,8 +77,9 @@ Programas de prueba:
 
 [QL_ACad](https://github.com/alvaroalea/QL_ACad), un CAD 2D con proyecto propio, se integra como un programa
 más de MGR: `ql/build_usr.sh` lo trae a `extras/cad` (`git subtree`) y lo compila, y `ql/mkwin` lo mete en la
-imagen. **Su parte para Minix todavía no existe**; mientras tanto la imagen sale sin él. Se desarrolla allí, no
-aquí: ver [ql/doc/CAD.md](ql/doc/CAD.md).
+imagen. En una ventana de MGR, `cad` abre el menú principal y `cad columbia` un dibujo de ejemplo
+(`/usr/lib/cad`). **No cabe en 1 MB de RAM**; con 2 MB funciona (`sqlux -f ql/minixcad.ini`). El uso está en
+[extras/cad/README.md](extras/cad/README.md). Se desarrolla allí, no aquí: ver [ql/doc/CAD.md](ql/doc/CAD.md).
 
 ### Elegir el ratón
 

@@ -750,3 +750,12 @@ termina bien).
 - `VAR=x exec orden` no pasa la variable en el `sh` de Minix: hay que usar `export`.
 - `rand()` da 15 bits en Minix, sin negativos: las estrellas salían en un solo cuadrante.
   Corregido también en `mgrlock`.
+
+## 19. Botones del ratón (2027-01-01)
+
+El **izquierdo** es siempre del programa de la ventana (botón 1 de MGR) y el **derecho**, de MGR: menú del
+sistema y traer ventanas al frente. El central, o los dos a la vez, sigue siendo el botón 2. En el original, y en
+las secciones anteriores de este documento, el izquierdo y el derecho están al revés.
+
+Es el valor por defecto de `button_map` (`mouse_get.c`): los programas no cambian, porque reciben los mismos
+números de botón. `map 0 1 2 3 4 5 6 7` en el fichero de arranque lo deja como en el original.

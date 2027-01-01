@@ -20,17 +20,18 @@ mgr, mgrstart - MGR window system on the QL screen
     window X Y W H [font]    new window (W, H in pixels; 60c = characters)
     font N NAME              font number N = /usr/mgr/font/NAME
     shell CMD                program of the window (default /bin/login)
+    map 0 1 2 3 4 5 6 7      left and right buttons as in the original
     done                     create the last window
   Examples: /etc/mgrrc (one 60x24 window), /etc/mgrrc2 (two windows),
   /etc/mgrrc6 (85x30 with the 6x8 font; use TERM=mgr85).
-  Mouse: left = system menu on the background / raise a window,
-  right = the button of the programs, middle = the menu of the
+  Mouse: right = system menu on the background / raise a window,
+  left = the button of the programs, middle = the menu of the
   program in the window (with a two button mouse such as QIMI,
   press both buttons at the same time).
   Windows have TERM=mgr (see /etc/termcap), so vi and elvis work.
   Environment: MGRPLANES=g|r|gr  planes drawn (default gr),
   MGRQUIT=1  exit when the last window is closed.
-  Screen saver: hold the left button on the background, "quit",
+  Screen saver: hold the right button on the background, "quit",
   "lock screen": stars until the password of the user is typed (with
   RETURN; any key or the mouse if there is no password).
   MGRSAVER=N  stars after N minutes without mouse or keyboard; any
