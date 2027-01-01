@@ -1,0 +1,20 @@
+shutdown, nofsck
+shutdown - write the disks before switching off
+
+  shutdown        write everything to the disks
+  shutdown -f     fast: also skip fsck at the next boot
+
+Writes to the disk everything that Minix keeps in memory, waits
+until QDOS has written it too and tells when the QL can be
+switched off or reset. It does not stop the other programs: leave
+them first. Press Enter to go on using Minix.
+
+With -f it makes the file /etc/nofsck when the rest is already on
+the disk. At boot /etc/rc removes it and mounts /usr without
+running fsck. Only root can use -f. If you press Enter the file is
+removed.
+
+If the QL is reset without shutdown, what was written in the last
+30 seconds can be lost (update does a sync every 30 seconds) and
+the file system can be damaged. /etc/rc repairs /usr at boot with
+fsck -a, but not the root file system.

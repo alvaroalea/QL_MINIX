@@ -2,7 +2,7 @@
 # ROOTCMDS : /bin of the root file system (hard disk image and sQLux floppy directory)
 # FLOPPYCMDS: /bin of the 720 KB floppy (FLOPPYBLOCKS-block root; the floppy has no /usr)
 # Everything else compiled in build/bin goes to /usr/bin of the WIN image (mkwin).
-ROOTCMDS="sh ls cat echo cp mv rm mkdir rmdir ln chmod chown pwd date df du ps mount umount sync kill sleep head wc grep more sort ed od dd tar sed cmp diff mkfs fsck login getty passwd stty uname printroot fmap ramsize qlrtc qdos"
+ROOTCMDS="sh ls cat echo cp mv rm mkdir rmdir ln chmod chown pwd date df du ps mount umount sync kill sleep head wc grep more sort ed od dd tar sed cmp diff mkfs fsck login getty passwd stty uname printroot fmap ramsize qlrtc qdos update shutdown"
 # The floppy has no room for all of ROOTCMDS (the kernel image takes 230 KB): these are left out.
 FLOPPYOUT="diff od du wc"
 FLOPPYCMDS=$(for c in $ROOTCMDS; do case " $FLOPPYOUT " in *" $c "*) ;; *) echo -n "$c ";; esac; done)

@@ -137,6 +137,15 @@ on `/usr` if it is mapped. If there is a RAM disk (`ram=NN`) it also formats
 for programs: with `RAMTOP` 768 the limit is about 90 KB; MGR and the compiler
 need much more free memory.
 
+`/etc/rc` also checks and repairs `/usr` with `fsck -a` before mounting it, and
+starts `update`, which does a `sync` every 30 seconds. The root file system is
+not repaired at boot.
+
+**Before a reset or switching off run `shutdown`** and wait for its message:
+Minix keeps modified blocks in memory and without it the last changes are lost
+and the file systems can be damaged. `shutdown -f` (fast, root only) also makes
+`/etc/nofsck`, which the next boot removes, skipping `fsck`.
+
 ## Block and control devices
 
 | Device | Type | Major | Status | Description |

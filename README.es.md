@@ -142,6 +142,16 @@ muestra su tamaño. `qlboot` rechaza un tamaño que deje menos de 160 KB para
 programas: con `RAMTOP` 768 el límite es de unos 90 KB; MGR y el compilador
 necesitan mucha más memoria libre.
 
+`/etc/rc` también comprueba y repara `/usr` con `fsck -a` antes de montarlo, y
+lanza `update`, que hace un `sync` cada 30 segundos. El sistema de ficheros raíz
+no se repara al arrancar.
+
+**Antes de un reset o de apagar ejecuta `shutdown`** y espera a su mensaje:
+Minix guarda en memoria los bloques modificados y sin él se pierden los últimos
+cambios y los sistemas de ficheros pueden quedar dañados. `shutdown -f` (rápido,
+solo root) crea además `/etc/nofsck`, que el siguiente arranque borra,
+saltándose el `fsck`.
+
 ## Dispositivos de bloque y de control
 
 | Dispositivo | Tipo | Major | Estado | Descripción |

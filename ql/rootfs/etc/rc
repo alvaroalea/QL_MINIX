@@ -2,6 +2,12 @@
 >/etc/utmp
 if /bin/fmap -q 1
 then
+	if /bin/rm /etc/nofsck 2>/dev/null
+	then
+		/bin/sync
+	else
+		/bin/fsck -a /dev/fm1
+	fi
 	/bin/mount /dev/fm1 /usr
 fi
 if /bin/ramsize -q
@@ -10,3 +16,4 @@ then
 	/bin/mount /dev/ram /tmp
 	/bin/chmod 777 /tmp
 fi
+/bin/update &
